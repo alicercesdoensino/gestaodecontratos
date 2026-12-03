@@ -365,6 +365,12 @@ th{padding:9px 10px}td{padding:9px 10px}
 .notice{padding:11px 13px;margin-bottom:14px;line-height:1.6}
 footer{padding:8px 24px 12px}
 }
+/* v1.42: acompanhamento pedagógico por etapas */
+.ped-cks{list-style:none;margin:8px 0;padding:0;display:grid;gap:4px}.ped-cks li{font-size:12px}.ped-cks.mini li{font-size:11px}.ped-cks .check-field{display:inline-flex;align-items:center;gap:6px;cursor:pointer}.ped-cks input{accent-color:var(--teal);width:15px;height:15px}.ped-cks .feito{color:var(--teal-dark)}
+.ped-card-pe{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #f0f0ea;padding-top:6px}.ped-head span{font-size:11px;line-height:1.35}.ped-pct{display:flex;align-items:center;gap:6px;margin:0 2px 8px}.ped-pct .progress{flex:1;margin:0}.ped-pct small{font-size:10px;color:var(--muted);white-space:nowrap}
+.ped-filtro{display:grid;gap:5px;margin-bottom:9px}.ped-filtro select{padding:5px 7px;border:1px solid #dcded4;border-radius:6px;background:#fffcf7;font-size:11px}.ped-f-n{font-size:10px;color:var(--muted)}
+.ped-toolbar label{display:inline-flex;align-items:center;gap:6px}.ped-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:16px}.ped-box h3 small{font-weight:400}.ped-box.nao-aplica{opacity:.6}.ped-campos p{font-size:12px;line-height:1.55;margin:4px 0;white-space:pre-wrap}
+.ped-ant{margin:10px 0;font-size:12px}.ped-ant summary{cursor:pointer;color:var(--teal-dark);font-weight:600}.ped-ant p{margin:6px 0;line-height:1.5}.ck-hist{margin:8px 0}.ck-hist ul{margin:4px 0 0 0;padding-left:18px}.ck-hist li{font-size:12px;margin:2px 0}
 </style>
   <script>
     /* ===== ENDEREÇO DA API (link /exec do Apps Script) ===== */
@@ -397,7 +403,7 @@ footer{padding:8px 24px 12px}
   <div class="shell">
     <header class="topbar"><button class="icon-button menu-button" id="menu-toggle" aria-label="Abrir menu">☰</button><span id="breadcrumb">Visão geral</span><div class="top-actions"><label class="global-search"><span aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Buscar escola ou código ELP…" aria-label="Buscar escola em todo o CRM"></label><button type="button" class="sino" id="sino" data-action="sino" aria-label="E-mails novos">🔔</button><button class="sync" data-action="refresh" id="sync-status" title="Atualizar dados da planilha" style="background:none">Tudo salvo</button><span class="date-label" id="date-label"></span><span class="avatar small" id="top-avatar"></span></div></header>
     <main id="main" tabindex="-1"></main>
-    <footer>ALICERCES · CRM <span>Versão da tela 1.41 · 03/12/2026</span></footer>
+    <footer>ALICERCES · CRM <span>Versão da tela 1.42 · 03/12/2026</span></footer>
   </div>
   <dialog id="detail-dialog" class="detail-dialog" aria-labelledby="detail-title"><div id="detail-content"></div></dialog>
   <dialog id="form-dialog" class="form-dialog" aria-labelledby="form-title"><div id="form-content"></div></dialog>
@@ -528,7 +534,7 @@ function perguntarOutraUnidade(msg) {
     d.showModal(); d.querySelector('[data-r="0"]').focus();
   });
 }
-const IDS = { DEPARA_SEGMENTOS: 'ID_DEPARA', ESCOLAS: 'ID_ESCOLA', CONTATOS: 'ID_CONTATO', OPORTUNIDADES: 'ID_OPORTUNIDADE', ATIVIDADES: 'ID_ATIVIDADE', TAREFAS: 'ID_TAREFA', REUNIOES: 'ID_REUNIAO', CONTRATACOES: 'ID_CONTRATACAO', CONTRATOS: 'ID_CONTRATO', ANOS_LETIVOS: 'ID_ANO_LETIVO', RENOVACOES: 'ID_RENOVACAO', KITS_CONTRATADOS: 'ID_ITEM', PEDAGOGICO: 'ID_PEDAGOGICO', DEMANDAS: 'ID_DEMANDA', MENSAGENS: 'ID_MENSAGEM', DOCUMENTOS: 'ID_DOCUMENTO', USUARIOS: 'ID_USUARIO', HABILITACOES: 'ID_HABILITACAO', HISTORICO: 'ID_HISTORICO', CHECKLIST: 'ID_ITEM_CHECK', CHECKLIST_ETAPAS: 'ID_ETAPA', DISPONIBILIDADE: 'ID_DISPONIBILIDADE', MODELOS_EMAIL: 'ID_MODELO', EMAILS: 'ID_EMAIL', LINKS: 'ID_LINK' };
+const IDS = { PED_ACOMPANHAMENTO: 'ID_REG_PED', DEPARA_SEGMENTOS: 'ID_DEPARA', ESCOLAS: 'ID_ESCOLA', CONTATOS: 'ID_CONTATO', OPORTUNIDADES: 'ID_OPORTUNIDADE', ATIVIDADES: 'ID_ATIVIDADE', TAREFAS: 'ID_TAREFA', REUNIOES: 'ID_REUNIAO', CONTRATACOES: 'ID_CONTRATACAO', CONTRATOS: 'ID_CONTRATO', ANOS_LETIVOS: 'ID_ANO_LETIVO', RENOVACOES: 'ID_RENOVACAO', KITS_CONTRATADOS: 'ID_ITEM', PEDAGOGICO: 'ID_PEDAGOGICO', DEMANDAS: 'ID_DEMANDA', MENSAGENS: 'ID_MENSAGEM', DOCUMENTOS: 'ID_DOCUMENTO', USUARIOS: 'ID_USUARIO', HABILITACOES: 'ID_HABILITACAO', HISTORICO: 'ID_HISTORICO', CHECKLIST: 'ID_ITEM_CHECK', CHECKLIST_ETAPAS: 'ID_ETAPA', DISPONIBILIDADE: 'ID_DISPONIBILIDADE', MODELOS_EMAIL: 'ID_MODELO', EMAILS: 'ID_EMAIL', LINKS: 'ID_LINK' };
 /** Lixeira (v1.15): escolas excluídas e tudo ligado a elas saem das tabelas da tela e ficam em D.excluidas. */
 function separarExcluidas() {
   if (!D || !D.tabelas) return;
@@ -924,7 +930,7 @@ function dashboard() {
 
 function painelChecklists() {
   const u = eu(), h = hoje(), grupos = {};
-  T('CHECKLIST').forEach(c => { const k = c.ID_CONTRATACAO + '|' + c.PROCESSO; (grupos[k] = grupos[k] || []).push(c); });
+  T('CHECKLIST').filter(c => c.PROCESSO !== 'PEDAGOGICO').forEach(c => { const k = c.ID_CONTRATACAO + '|' + c.PROCESSO; (grupos[k] = grupos[k] || []).push(c); }); // v1.42: pedagógico antigo é só histórico
   const meus = Object.values(grupos).map(g => g.sort((a, b) => Number(a.ORDEM) - Number(b.ORDEM)).find(c => !ckFeito(c))).filter(c => c && (c.RESPONSAVEL === u.id || (!c.RESPONSAVEL && u.gestor)))
     .sort((a, b) => String(a.PRAZO || '9999').localeCompare(b.PRAZO || '9999'));
   return `<section class="panel"><div class="panel-head"><h2>Próximos passos dos checklists</h2>${badge(meus.length + ' escolas', meus.length ? 'orange' : 'teal')}</div>${meus.length ? meus.slice(0, 8).map(c => `<div class="agenda-item"><span class="event-line"></span><div><h3>${escolaBtn(escola(c.ID_ESCOLA))}</h3><p>${esc(c.NOME)} · ${c.PROCESSO === 'PEDAGOGICO' ? 'Pedagógico' : c.PROCESSO === 'RENOVACAO' ? 'Renovação' : 'Comercial'}${c.PRAZO ? ' · prazo ' + data(c.PRAZO) : ''}${c.RESPONSAVEL ? '' : ' · sem responsável'}</p>${c.PRAZO && dia(c.PRAZO) < h ? badge('Atrasado', 'red') : ''}</div></div>`).join('') : vazio('Nenhum passo pendente com você.')}</section>`;
@@ -990,7 +996,7 @@ function clientesPage() {
   const opt = (v, rot, n, sel) => `<option value="${esc(v)}" ${sel === v ? 'selected' : ''}>${esc(rot)} (${n})</option>`;
   const optsRen = colunasProc('RENOVACAO', paraC.filter(p => p.procC === 'REN'), 'etapaC').concat('Concluído'), optsCom = colunasProc('COMERCIAL', paraC.filter(p => p.procC === 'COM'), 'etapaC').concat('Concluído');
   const filtroEtapas = `<select id="etapa-com-filter" aria-label="Etapa comercial"><option value="">Etapa comercial: todas</option><optgroup label="Renovação">${optsRen.map(v => opt('REN|' + v, v, contaC('REN|' + v), etapaComFiltro)).join('')}</optgroup><optgroup label="Contratação (cliente novo)">${optsCom.map(v => opt('COM|' + v, v, contaC('COM|' + v), etapaComFiltro)).join('')}</optgroup>${opt('SEM', 'Sem processo comercial aberto', contaC('SEM'), etapaComFiltro)}</select>`
-    + `<select id="etapa-ped-filter" aria-label="Etapa pedagógica"><option value="">Etapa pedagógica: todas</option>${colunasProc('PEDAGOGICO', paraP, 'etapaP').concat('Concluído').map(v => opt(v, v, contaP(v), etapaPedFiltro)).join('')}${opt('SEM', 'Pedagógico não liberado', contaP('SEM'), etapaPedFiltro)}</select>`;
+    + `<select id="etapa-ped-filter" aria-label="Pedagógico"><option value="">Pedagógico: todas</option>${opt('ATENDIDA', 'Atendidas pelo pedagógico', contaP('ATENDIDA'), etapaPedFiltro)}${opt('SEM', 'Aguardando liberação do pedagógico', contaP('SEM'), etapaPedFiltro)}</select>`;
   const baseSemOrigem = origemFiltro ? clientes().filter(e => naRegiao(e) && (!owner || T('ANOS_LETIVOS').some(a => a.ID_ESCOLA === e.ID_ESCOLA && (a.RESPONSAVEL_COMERCIAL === owner || a.RESPONSAVEL_PEDAGOGICO === owner)))) : base;
   const contaO = v => baseSemOrigem.filter(e => passaOrigem(e, v)).length;
   const filtroOrigem = `<select id="origem-filter" aria-label="Origem do cliente"><option value="">Origem: todas</option><optgroup label="Ganhos da prospecção">${opt('GANHO', 'Ganhos: todos', contaO('GANHO'), origemFiltro)}${opt('GANHO_AND', 'Ganhos: em contratação', contaO('GANHO_AND'), origemFiltro)}${opt('GANHO_OK', 'Ganhos: contratação concluída', contaO('GANHO_OK'), origemFiltro)}</optgroup>${opt('CARTEIRA', 'Carteira (importados)', contaO('CARTEIRA'), origemFiltro)}</select>`;
@@ -1001,7 +1007,8 @@ function clientesPage() {
   const vazioTxt = !lista.length ? vazio(clientes().length ? 'Nenhum cliente para estes filtros.' : 'Nenhum cliente ainda. Quando você registrar uma contratação, a escola aparece aqui.') : '';
   listaCliAtual = lista;
   if (viewClientes === 'lista') return topo + barraLote(lista) + listaClientes(lista) + vazioTxt;
-  if (viewClientes === 'kcom' || viewClientes === 'kped') return topo + kanbanClientes(lista.map(e => procs.get(e.ID_ESCOLA)), viewClientes === 'kped') + vazioTxt;
+  if (viewClientes === 'kped') return topo + kanbanPed(lista); // v1.42: etapas do acompanhamento pedagógico
+  if (viewClientes === 'kcom') return topo + kanbanClientes(lista.map(e => procs.get(e.ID_ESCOLA)), false) + vazioTxt;
   return topo + barraLote(lista)
     + `<div class="section-grid">${lista.map(e => {
       const { c, ks, ctc, ckC, ckP, ano, ren, ckR, proxR } = dadosCliente(e), p = principal(e.ID_ESCOLA);
@@ -1031,17 +1038,22 @@ function planoLote(proc, chave) {
 }
 function formLote() {
   if (!selCli.size) return;
-  const grupos = { COM: [['RENOVACAO', 'Renovação'], ['COMERCIAL', 'Contratação de cliente novo']], PED: [['PEDAGOGICO', 'Pedagógico']] };
-  const optsAcao = g => grupos[g].map(([proc, rot]) => `<optgroup label="${rot}">${etapasAtivas(proc).map(x => { const pl = planoLote(proc, x.CHAVE); return `<option value="${proc}|${esc(x.CHAVE)}">${esc(x.NOME)} — ${pl.alvo.length} pendente(s)</option>`; }).join('')}</optgroup>`).join('');
+  const grupos = { COM: [['RENOVACAO', 'Renovação'], ['COMERCIAL', 'Contratação de cliente novo']], PED: [] };
+  const anoL = pedAnoAtual();
+  const optsPed = () => PED_FLUXO().filter(et => et.base !== 'prospeccao').map(et => `<optgroup label="${et.n} · ${esc(et.titulo)}">${et.checks.map(([k, r]) => `<option value="PEDN|${et.etapa}|${k}">${esc(r)}</option>`).join('')}</optgroup>`).join('');
+  const optsAcao = g => g === 'PED' ? optsPed() : grupos[g].map(([proc, rot]) => `<optgroup label="${rot}">${etapasAtivas(proc).map(x => { const pl = planoLote(proc, x.CHAVE); return `<option value="${proc}|${esc(x.CHAVE)}">${esc(x.NOME)} — ${pl.alvo.length} pendente(s)</option>`; }).join('')}</optgroup>`).join('');
   showForm('Aplicar ação do checklist', `<p class="subtitle"><strong>${selCli.size} escola(s) selecionada(s)</strong></p>`
     + lista('Checklist', 'GRUPO', '<option value="COM">Comercial</option><option value="PED">Pedagógico</option>', true)
     + lista('Ação', 'ACAO', optsAcao('COM'), true)
     + `<div id="lote-resultado" hidden>${lista('Resultado do acompanhamento', 'RESULTADO', opts(L('RESULTADO_ACOMPANHAMENTO').length ? L('RESULTADO_ACOMPANHAMENTO') : ['Disparo em massa enviado', 'Assessoria/Treinamento agendado', 'Não interagiu'], '', 'Selecione'))}</div>`
-    + campo('Observação (opcional, vai para todas)', 'OBSERVACAO', 'text', '')
+    + `<div id="lote-ped" hidden>${linha(lista('Ano letivo', 'PED_ANO', optsAnosPed(anoL)), lista('Mês (etapas 7 e 8)', 'PED_MES', optsMeses(anoL, mesPadrao(anoL))))}</div>`
+    + `<div id="lote-obs">${campo('Observação (opcional, vai para todas)', 'OBSERVACAO', 'text', '')}</div>`
     + `<p class="visual-tip">A ação é marcada como concluída em cada escola, com data, hora e o seu usuário. Escolas em que ela já está concluída ficam como estão.</p>`,
-    v => { const [proc, chave] = v.ACAO.split('|'); confirmarLote(proc, chave, v); return false; }, 'Continuar');
+    v => { if (v.ACAO.startsWith('PEDN|')) { const [, etK, k] = v.ACAO.split('|'), a = Number(v.PED_ANO); confirmarPedLote(etK, k, a, String(v.PED_MES || '').startsWith(String(a)) ? v.PED_MES : mesPadrao(a)); return false; }
+      const [proc, chave] = v.ACAO.split('|'); confirmarLote(proc, chave, v); return false; }, 'Continuar');
   const f = $('active-form'), ehAc = () => /\|ACOMPANHAMENTO/.test(f.ACAO.value);
-  const ajusta = () => { $('lote-resultado').hidden = !ehAc(); f.RESULTADO.required = ehAc(); };
+  const ajusta = () => { $('lote-resultado').hidden = !ehAc(); f.RESULTADO.required = ehAc(); const pd = f.ACAO.value.startsWith('PEDN|'); $('lote-ped').hidden = !pd; $('lote-obs').hidden = pd; f.PED_MES.closest('label').hidden = !/^PEDN\|E[78]\|/.test(f.ACAO.value); };
+  f.PED_ANO.addEventListener('change', () => { const a = Number(f.PED_ANO.value); f.PED_MES.innerHTML = optsMeses(a, mesPadrao(a)); });
   f.GRUPO.addEventListener('change', () => { f.ACAO.innerHTML = optsAcao(f.GRUPO.value); ajusta(); });
   f.ACAO.addEventListener('change', ajusta); ajusta();
 }
@@ -1098,7 +1110,7 @@ function dadosCliente(e) {
   const ckR = itR.length ? progressoCk(itR) : null;
   const itPR = ren ? itensCk(ren.ID_RENOVACAO, 'PEDAGOGICO') : [];
   const ckC = ckR || (ctc ? progressoCk(itensCk(ctc.ID_CONTRATACAO, 'COMERCIAL')) : null);
-  const ckP = itPR.length ? progressoCk(itPR) : ctc ? progressoCk(itensCk(ctc.ID_CONTRATACAO, 'PEDAGOGICO')) : null;
+  const ckP = pedAtendida(e) ? pedProgAno(e, pedAnoAtual(), pedMesAtual()) : null; // v1.42: acompanhamento por etapas do ano
   const ano = T('ANOS_LETIVOS').filter(a => a.ID_ESCOLA === e.ID_ESCOLA).slice(-1)[0];
   const proxR = itR.find(i => !ckFeito(i));
   return { e, ID_ESCOLA_: e.ID_ESCOLA, c, ks, ctc, ckC, ckP, ano, ren, ckR, proxR };
@@ -1111,7 +1123,7 @@ function processoCli(e) {
   const atual = its => its.length ? (its.find(i => !ckFeito(i)) || null) : undefined;
   const aC = atual(itC), aP = atual(itP);
   return { ...d, procC: d.ckR ? 'REN' : itC.length ? 'COM' : '', itC, itP, atualC: aC, atualP: aP,
-    etapaC: !itC.length ? 'SEM' : aC ? aC.NOME : 'Concluído', etapaP: !itP.length ? 'SEM' : aP ? aP.NOME : 'Concluído' };
+    etapaC: !itC.length ? 'SEM' : aC ? aC.NOME : 'Concluído', etapaP: pedAtendida(e) ? 'ATENDIDA' : 'SEM' };
 }
 const nomesEtapas = proc => T('CHECKLIST_ETAPAS').filter(x => x.PROCESSO === proc && sim(x.ATIVO)).sort((a, b) => Number(a.ORDEM) - Number(b.ORDEM)).map(x => x.NOME);
 function colunasProc(proc, pcs, campo) {
@@ -1144,8 +1156,145 @@ function listaClientes(lista) {
   return `<section class="panel table-wrap client-list"><table><thead><tr><th class="col-sel"><input type="checkbox" id="sel-todas-tab" ${todas ? 'checked' : ''} aria-label="Selecionar todas as escolas exibidas"></th><th>ESCOLA</th><th>REGIÃO</th><th>CONTRATO</th><th>RESPONSÁVEIS</th><th>COMERCIAL / RENOVAÇÃO</th><th>PEDAGÓGICO</th><th>KITS</th><th></th></tr></thead><tbody>${lista.map(e => {
     const { c, ks, ctc, ckC, ckP, ano, ren, ckR, proxR } = dadosCliente(e);
     const g = ganhoDe(e.ID_ESCOLA);
-    return `<tr class="${g ? 'ganho' : ''}${selCli.has(e.ID_ESCOLA) ? ' selecionada' : ''}"><td class="col-sel">${caixaSel(e)}</td><td>${escolaBtn(e)}${g ? '<br>' + seloGanho(g) : ''}<br><small class="secondary-text">${e.CODIGO_ELP ? 'ELP ' + esc(e.CODIGO_ELP) + ' · ' : (elpExigido(e.ID_ESCOLA) ? '<span class="danger">sem ELP</span> · ' : 'ELP pendente · ')}${esc(e.CIDADE || '')}${e.UF ? '/' + esc(e.UF) : ''}</small></td><td><small>${esc(regiaoDe(e.UF))}</small></td><td>${c ? `${badge(c.STATUS, c.STATUS === 'Vigente' ? 'teal' : 'red')}<br><small class="secondary-text">${esc(c.ANO_LETIVO_INICIAL)}–${esc(c.ANO_LETIVO_FINAL)}</small>` : '<small class="secondary-text">Sem contrato</small>'}</td><td><small>C: ${esc(nomeUsuario(ano && ano.RESPONSAVEL_COMERCIAL))}<br>P: ${esc(nomeUsuario(ano && ano.RESPONSAVEL_PEDAGOGICO))}</small></td><td>${ckR ? `<small class="secondary-text">Renovação ${esc(ren.ANO_LETIVO_DESTINO)}</small>` : ''}${barraMini(ckC, false, ren ? 'sem checklist' : c ? (ctc ? 'não ativado' : 'sem renovação aberta') : '—')}${ckR ? `<small class="secondary-text">${proxR ? 'Próx.: ' + esc(proxR.NOME) : badge('Renovada', 'teal')}</small>` : ''}</td><td>${barraMini(ckP, true, ckC && ckC.t ? 'aguardando assinatura' : '—')}${(() => { const pp = processoCli(e); return pp.atualP ? `<small class="secondary-text">Atual: ${esc(pp.atualP.NOME)}</small>` : ''; })()}</td><td><small>${ks.length} itens<br>${dinheiro(valorKits(ks))}</small></td><td class="acoes-linha">${btn('Abrir', 'open-school', 'text', `data-id="${esc(e.ID_ESCOLA)}"`)}${eu().gestor ? `<button type="button" class="icon-button card-del" data-action="lixeira-enviar" data-id="${esc(e.ID_ESCOLA)}" title="Apagar card (vai para a Lixeira)" aria-label="Apagar ${esc(e.NOME_ESCOLA)}">🗑</button>` : ''}</td></tr>`;
+    return `<tr class="${g ? 'ganho' : ''}${selCli.has(e.ID_ESCOLA) ? ' selecionada' : ''}"><td class="col-sel">${caixaSel(e)}</td><td>${escolaBtn(e)}${g ? '<br>' + seloGanho(g) : ''}<br><small class="secondary-text">${e.CODIGO_ELP ? 'ELP ' + esc(e.CODIGO_ELP) + ' · ' : (elpExigido(e.ID_ESCOLA) ? '<span class="danger">sem ELP</span> · ' : 'ELP pendente · ')}${esc(e.CIDADE || '')}${e.UF ? '/' + esc(e.UF) : ''}</small></td><td><small>${esc(regiaoDe(e.UF))}</small></td><td>${c ? `${badge(c.STATUS, c.STATUS === 'Vigente' ? 'teal' : 'red')}<br><small class="secondary-text">${esc(c.ANO_LETIVO_INICIAL)}–${esc(c.ANO_LETIVO_FINAL)}</small>` : '<small class="secondary-text">Sem contrato</small>'}</td><td><small>C: ${esc(nomeUsuario(ano && ano.RESPONSAVEL_COMERCIAL))}<br>P: ${esc(nomeUsuario(ano && ano.RESPONSAVEL_PEDAGOGICO))}</small></td><td>${ckR ? `<small class="secondary-text">Renovação ${esc(ren.ANO_LETIVO_DESTINO)}</small>` : ''}${barraMini(ckC, false, ren ? 'sem checklist' : c ? (ctc ? 'não ativado' : 'sem renovação aberta') : '—')}${ckR ? `<small class="secondary-text">${proxR ? 'Próx.: ' + esc(proxR.NOME) : badge('Renovada', 'teal')}</small>` : ''}</td><td>${barraMini(ckP, true, 'aguardando liberação')}</td><td><small>${ks.length} itens<br>${dinheiro(valorKits(ks))}</small></td><td class="acoes-linha">${btn('Abrir', 'open-school', 'text', `data-id="${esc(e.ID_ESCOLA)}"`)}${eu().gestor ? `<button type="button" class="icon-button card-del" data-action="lixeira-enviar" data-id="${esc(e.ID_ESCOLA)}" title="Apagar card (vai para a Lixeira)" aria-label="Apagar ${esc(e.NOME_ESCOLA)}">🗑</button>` : ''}</td></tr>`;
   }).join('')}</tbody></table></section>`;
+}
+
+/* ---------- v1.42: acompanhamento pedagógico por etapas (Manual de Governo) ---------- */
+const PED_FLUXO = () => (D && D.pedFluxo) || [];
+const pedEt = k => PED_FLUXO().find(x => x.etapa === k);
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+let pedAno = 0, pedMes = '', pedAnoFicha = 0, pedMesFicha = '';
+const pedFiltro = {}; // { E4: { item: 'CONTATO', status: 'P' } }
+const pedAnoAtual = () => pedAno || anoLetivoSugerido();
+function mesPadrao(ano) { const h = hoje().slice(0, 7); return h.startsWith(String(ano)) ? h : (Number(h.slice(0, 4)) > ano ? ano + '-12' : ano + '-01'); }
+const pedMesAtual = () => pedMes && pedMes.startsWith(String(pedAnoAtual())) ? pedMes : mesPadrao(pedAnoAtual());
+const mesTxt = c => c ? MESES[Number(c.slice(5)) - 1] + '/' + c.slice(0, 4) : '';
+const pj = s => { try { const o = s ? JSON.parse(s) : {}; return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
+/** Escola "atendida" pelo pedagógico: cliente com o pedagógico liberado (regra de sempre: etapa do checklist comercial que libera o pedagógico).
+ *  Carteira sem contratação pelo CRM e contratações antigas sem checklist contam como liberadas. Renovação em andamento não bloqueia. */
+function pedAtendida(e) {
+  if (!e || e.STATUS_GERAL !== 'Cliente') return false;
+  const ctc = T('CONTRATACOES').filter(c => c.ID_ESCOLA === e.ID_ESCOLA).sort((a, b) => String(a.DATA_GANHO || a.DATA_CRIACAO).localeCompare(String(b.DATA_GANHO || b.DATA_CRIACAO))).slice(-1)[0];
+  if (!ctc) return true;
+  const itC = itensCk(ctc.ID_CONTRATACAO, 'COMERCIAL');
+  if (!itC.length || itensCk(ctc.ID_CONTRATACAO, 'PEDAGOGICO').length) return true;
+  const gat = T('CHECKLIST_ETAPAS').find(x => x.PROCESSO === 'COMERCIAL' && x.GATILHO === 'LIBERA_PEDAGOGICO' && sim(x.ATIVO));
+  const it = gat && itC.find(i => i.CHAVE === gat.CHAVE);
+  return it ? ckFeito(it) : itC.every(ckFeito);
+}
+const alunosAno = (e, ano) => T('KITS_CONTRATADOS').filter(k => k.ID_ESCOLA === e.ID_ESCOLA && Number(k.ANO_LETIVO) === Number(ano)).reduce((a, k) => a + Number(k.QUANTIDADE_CONTRATADA || 0), 0);
+/** A etapa vale para esta escola? (E1: prospecção; 4–8: atendidas; 9: mais de 200 alunos; 10: menos de 200) */
+function pedAplica(et, e, ano) {
+  if (et.base === 'prospeccao') return e.STATUS_GERAL !== 'Cliente' && !!oportunidadeDe(e.ID_ESCOLA) && !encerrada(oportunidadeDe(e.ID_ESCOLA));
+  if (!pedAtendida(e)) return false;
+  if (et.base === 'mais200') return alunosAno(e, ano) > 200;
+  if (et.base === 'menos200') { const n = alunosAno(e, ano); return n > 0 && n < 200; }
+  return true;
+}
+function pedReg(idE, et, ano, comp) {
+  const a = et.base === 'prospeccao' ? '' : String(ano), c = et.mensal ? comp : '';
+  return T('PED_ACOMPANHAMENTO').find(r => r.ID_ESCOLA === idE && r.ETAPA === et.etapa && String(r.ANO_LETIVO ?? '') === a && String(r.COMPETENCIA || '') === c);
+}
+const pedChecks = (idE, et, ano, comp) => pj((pedReg(idE, et, ano, comp) || {}).CHECKS);
+const pedCampos = (idE, et, ano, comp) => pj((pedReg(idE, et, ano, comp) || {}).CAMPOS);
+function pedProg(idE, et, ano, comp) { const c = pedChecks(idE, et, ano, comp), f = et.checks.filter(k => c[k[0]]).length; return { f, t: et.checks.length }; }
+/** Progresso do ano (todas as etapas que valem para a escola; nas mensais, o mês escolhido). */
+function pedProgAno(e, ano, comp) {
+  let f = 0, t = 0;
+  PED_FLUXO().filter(et => et.base !== 'prospeccao' && pedAplica(et, e, ano)).forEach(et => { const p = pedProg(e.ID_ESCOLA, et, ano, comp); f += p.f; t += p.t; });
+  return { f, t, pct: t ? f / t * 100 : 0 };
+}
+async function pedSalvar(dados, msg) { return gravar('salvarPed', dados, msg); }
+function pedCkHtml(e, et, ano, comp, compacto) {
+  const c = pedChecks(e.ID_ESCOLA, et, ano, comp);
+  return `<ul class="ped-cks ${compacto ? 'mini' : ''}">${et.checks.map(([k, rot]) => { const m = c[k], pode = !m || m.por === eu().id || eu().gestor;
+    return `<li><label class="check-field ${m ? 'feito' : ''}"><input type="checkbox" class="ped-ck" data-esc="${esc(e.ID_ESCOLA)}" data-et="${et.etapa}" data-ano="${esc(ano)}" data-comp="${esc(comp || '')}" data-k="${k}" ${m ? 'checked' : ''} ${pode ? '' : 'disabled title="Só quem marcou (ou um gestor) pode desmarcar"'}> ${esc(rot)}</label>${m && !compacto ? `<small class="secondary-text"> · ${dataHora(m.em)} · ${esc(nomeUsuario(m.por))}</small>` : ''}</li>`; }).join('')}</ul>`;
+}
+function formPedRegistro(idE, etK, ano, comp) {
+  const e = escola(idE), et = pedEt(etK); if (!e || !et || !et.campos.length) return;
+  const v = pedCampos(idE, et, ano, comp);
+  showForm(`${et.n} · ${esc(et.titulo)}`, `<p class="subtitle">${esc(e.NOME_ESCOLA)}${et.mensal ? ' · ' + mesTxt(comp) : et.base === 'prospeccao' ? '' : ' · ano letivo ' + esc(ano)}</p>`
+    + pedCkHtml(e, et, ano, comp)
+    + et.campos.map(([k, rot]) => k === 'DATA' ? campo(rot, 'C_' + k, 'date', v[k] || '') : k === 'HORARIO' ? campo(rot, 'C_' + k, 'time', v[k] || '') : k === 'RESPONSAVEL' ? campo(rot, 'C_' + k, 'text', v[k] || '') : texto(rot, 'C_' + k, v[k] || '')).join('')
+    + `<p class="visual-tip">As caixinhas gravam na hora. Os textos ficam guardados por escola${et.mensal ? ' e mês (os meses anteriores continuam guardados)' : ' e ano letivo'}.</p>`,
+    async f => { const campos = {}; et.campos.forEach(([k]) => { campos[k] = f['C_' + k] || ''; }); await pedSalvar({ ID_ESCOLA: idE, ETAPA: etK, ANO_LETIVO: ano, COMPETENCIA: comp, campos }, 'Registro salvo.'); return true; }, 'Salvar registro');
+}
+const pedTemTexto = (idE, et, ano, comp) => Object.keys(pedCampos(idE, et, ano, comp)).length > 0;
+const optsAnosPed = sel => { const a = anoLetivoSugerido(); return [a - 2, a - 1, a, a + 1].map(x => `<option ${x === sel ? 'selected' : ''}>${x}</option>`).join(''); };
+const optsMeses = (ano, sel) => MESES.map((m, i) => { const c = ano + '-' + String(i + 1).padStart(2, '0'); return `<option value="${c}" ${c === sel ? 'selected' : ''}>${m}/${ano}</option>`; }).join('');
+/** Kanban pedagógico: cada coluna é uma etapa; a escola aparece em todas as etapas que valem para ela. */
+function kanbanPed(listaCli) {
+  const ano = pedAnoAtual(), comp = pedMesAtual(), ids = new Set(listaCli.map(e => e.ID_ESCOLA)), q = norm(query);
+  const prosp = [...new Map(leads().map(o => [o.ID_ESCOLA, escola(o.ID_ESCOLA)])).values()].filter(e => e && e.STATUS_GERAL !== 'Cliente' && naRegiao(e) && (!q || norm([e.NOME_ESCOLA, e.CIDADE, e.CODIGO_ELP].join(' ')).includes(q)));
+  const cartao = (e, et) => { const p = pedProg(e.ID_ESCOLA, et, ano, comp), n = alunosAno(e, ano);
+    return `<article class="lead-card proc-card ped-card"><h3>${escolaBtn(e)} ${cartinha(e.ID_ESCOLA)}</h3><p class="location">${e.CODIGO_ELP ? 'ELP ' + esc(e.CODIGO_ELP) + ' · ' : ''}${esc(e.CIDADE || '')}${e.UF ? '/' + esc(e.UF) : ''}${/200/.test(et.base) ? ' · ' + n + ' alunos' : ''}</p>${pedCkHtml(e, et, ano, comp, true)}<div class="ped-card-pe"><small class="secondary-text">${p.f}/${p.t}${pedTemTexto(e.ID_ESCOLA, et, ano, comp) ? ' · 📝 com registro' : ''}</small>${et.campos.length ? btn('Registrar', 'ped-reg', 'text', `data-id="${esc(e.ID_ESCOLA)}" data-et="${et.etapa}" data-ano="${ano}" data-comp="${et.mensal ? comp : ''}"`) : btn('Abrir →', 'open-school-tab', 'text', `data-id="${esc(e.ID_ESCOLA)}" data-tab="6"`)}</div></article>`; };
+  const colunas = PED_FLUXO().map(et => {
+    const base = (et.base === 'prospeccao' ? prosp : listaCli).filter(e => pedAplica(et, e, ano));
+    const fl = pedFiltro[et.etapa] || {}, it = fl.item && et.checks.find(k => k[0] === fl.item);
+    const ps = it ? base.filter(e => !!pedChecks(e.ID_ESCOLA, et, ano, comp)[it[0]] === (fl.status === 'C')) : base;
+    const tot = base.reduce((a, e) => { const p = pedProg(e.ID_ESCOLA, et, ano, comp); return [a[0] + p.f, a[1] + p.t]; }, [0, 0]);
+    const pct = tot[1] ? Math.round(tot[0] / tot[1] * 100) : 0;
+    const filtro = `<div class="ped-filtro"><select class="ped-f-item" data-et="${et.etapa}" aria-label="Filtrar por atividade"><option value="">Todas as atividades</option>${et.checks.map(([k, r]) => `<option value="${k}" ${fl.item === k ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>${it ? `<select class="ped-f-status" data-et="${et.etapa}" aria-label="Situação"><option value="P" ${fl.status !== 'C' ? 'selected' : ''}>Pendente</option><option value="C" ${fl.status === 'C' ? 'selected' : ''}>Concluído</option></select><small class="ped-f-n"><strong>${ps.length}</strong> de ${base.length} escola(s)</small>` : ''}</div>`;
+    return `<section class="kanban-column ped-col"><div class="kanban-heading ped-head"><span><i class="stage-dot"></i>${et.n} · ${esc(et.titulo)}${et.mensal ? ` <small class="secondary-text">(${mesTxt(comp)})</small>` : ''}</span>${badge(base.length, '')}</div><div class="ped-pct" title="${tot[0]} de ${tot[1]} atividades concluídas"><div class="progress ped"><span style="width:${pct}%"></span></div><small>${pct}% concluído</small></div>${filtro}${ps.map(e => cartao(e, et)).join('') || vazio('—')}</section>`;
+  });
+  const aguard = listaCli.filter(e => !pedAtendida(e));
+  const revisar = listaCli.filter(e => pedAtendida(e) && [0, 200].includes(alunosAno(e, ano)));
+  const extra = (tit, dica, l, txt) => l.length ? `<section class="kanban-column col-sem ped-col"><div class="kanban-heading"><span><i class="stage-dot"></i>${tit}</span>${badge(l.length, '')}</div><p class="visual-tip">${dica}</p>${l.map(e => `<article class="lead-card proc-card"><h3>${escolaBtn(e)}</h3><p class="location">${esc(e.CIDADE || '')}${e.UF ? '/' + esc(e.UF) : ''}</p>${badge(txt(e), 'orange')}</article>`).join('')}</section>` : '';
+  const cols = colunas.slice(0, 1).concat(extra('Aguardando liberação', 'Cliente novo: o pedagógico é liberado quando a etapa do comercial que libera o pedagógico for marcada.', aguard, () => 'Contratação em andamento'), colunas.slice(1),
+    extra('Formação: revisar', `Para as etapas 9 e 10: escolas com exatamente 200 alunos (regra a definir) ou sem kits de ${ano} cadastrados (revisar o cadastro).`, revisar, e => alunosAno(e, ano) ? '200 alunos — regra a definir' : 'Sem kits de ' + ano));
+  return `<div class="toolbar ped-toolbar"><label class="secondary-text">Ano letivo <select id="ped-ano">${optsAnosPed(ano)}</select></label><label class="secondary-text">Mês (etapas 7 e 8) <select id="ped-mes">${optsMeses(ano, comp)}</select></label><small class="secondary-text">A escola aparece em todas as etapas que valem para ela. Marque as atividades no próprio cartão ou na ficha (aba Pedagógico). Filtre cada coluna por atividade.</small></div>`
+    + `<div class="kanban proc-kanban ped-kanban" style="grid-template-columns:repeat(${cols.filter(Boolean).length}, 232px)">${cols.join('')}</div>`;
+}
+/** Ficha → aba Pedagógico: etapas que valem para a escola, com caixinhas e campos. */
+function pedFichaHtml(e) {
+  const ano = pedAnoFicha || pedAnoAtual(), comp = pedMesFicha && pedMesFicha.startsWith(String(ano)) ? pedMesFicha : mesPadrao(ano);
+  const cli = e.STATUS_GERAL === 'Cliente', ets = PED_FLUXO().filter(et => et.base === 'prospeccao' ? (!cli || pedReg(e.ID_ESCOLA, et, ano, comp)) : cli);
+  if (!ets.length) return '';
+  const atend = pedAtendida(e), n = alunosAno(e, ano);
+  const caixa = et => {
+    const aplica = et.base === 'prospeccao' || pedAplica(et, e, ano), p = pedProg(e.ID_ESCOLA, et, ano, comp), v = pedCampos(e.ID_ESCOLA, et, ano, comp);
+    const anteriores = et.mensal ? T('PED_ACOMPANHAMENTO').filter(r => r.ID_ESCOLA === e.ID_ESCOLA && r.ETAPA === et.etapa && String(r.ANO_LETIVO) === String(ano) && r.COMPETENCIA !== comp).sort((a, b) => String(b.COMPETENCIA).localeCompare(a.COMPETENCIA)) : [];
+    return `<section class="info-box ped-box ${aplica ? '' : 'nao-aplica'}"><h3>${et.n} · ${esc(et.titulo)} <small class="secondary-text">${et.mensal ? mesTxt(comp) + ' · ' : ''}${p.f}/${p.t}</small></h3>`
+      + (aplica ? pedCkHtml(e, et, ano, comp) : `<p class="visual-tip">${et.base === 'mais200' || et.base === 'menos200' ? (n === 200 ? '200 alunos — regra a definir.' : n ? `Não se aplica (${n} alunos em ${ano}).` : `Sem kits de ${ano} cadastrados — revise o cadastro.`) : 'Pedagógico ainda não liberado (contratação em andamento).'}</p>`)
+      + (et.campos.length && aplica ? `<div class="ped-campos">${et.campos.filter(([k]) => v[k]).map(([k, rot]) => `<p><strong>${esc(rot)}:</strong> ${k === 'DATA' ? data(v[k]) : esc(v[k])}</p>`).join('') || '<p class="secondary-text">Nenhum registro ainda.</p>'}${btn('✎ Registrar', 'ped-reg', 'text', `data-id="${esc(e.ID_ESCOLA)}" data-et="${et.etapa}" data-ano="${ano}" data-comp="${et.mensal ? comp : ''}"`)}</div>` : '')
+      + (anteriores.length ? `<details class="ped-ant"><summary>Meses anteriores (${anteriores.length})</summary>${anteriores.map(r => { const c = pj(r.CHECKS), t = pj(r.CAMPOS); return `<p><strong>${mesTxt(r.COMPETENCIA)}</strong> · ${et.checks.filter(k => c[k[0]]).map(k => '✓ ' + esc(k[1])).join(' · ') || 'nenhuma atividade marcada'}${Object.keys(t).length ? '<br>' + et.campos.filter(([k]) => t[k]).map(([k, rot]) => `<em>${esc(rot)}:</em> ${esc(t[k])}`).join('<br>') : ''}</p>`; }).join('')}</details>` : '')
+      + `</section>`;
+  };
+  return `<h3 class="sec-title">Acompanhamento pedagógico</h3>${cli ? `<div class="toolbar"><label class="secondary-text">Ano letivo <select id="ped-ano-ficha">${optsAnosPed(ano)}</select></label><label class="secondary-text">Mês (etapas 7 e 8) <select id="ped-mes-ficha">${optsMeses(ano, comp)}</select></label>${!atend ? badge('Aguardando liberação', 'orange') : ''}${n ? badge(n + ' alunos em ' + ano, '') : ''}</div>` : ''}<div class="ped-grid">${ets.map(caixa).join('')}</div>`;
+}
+/* Ação em lote (Clientes → Aplicar ação do checklist → Pedagógico) */
+function planoPedLote(et, chave, ano, comp) {
+  const p = { alvo: [], ja: [], sem: [] };
+  [...selCli].map(escola).filter(Boolean).forEach(e => { if (!pedAplica(et, e, ano)) p.sem.push({ e }); else (pedChecks(e.ID_ESCOLA, et, ano, comp)[chave] ? p.ja : p.alvo).push({ e }); });
+  return p;
+}
+function confirmarPedLote(etK, chave, ano, comp) {
+  const et = pedEt(etK), rot = (et.checks.find(k => k[0] === chave) || [, chave])[1], p = planoPedLote(et, chave, ano, comp);
+  const nomes = l => l.map(x => esc(x.e.NOME_ESCOLA)).join(', ');
+  showForm('Confirmar ação em lote', `<div class="notice">Marcar <strong>“${esc(rot)}”</strong> (Pedagógico · ${et.n} · ${esc(et.titulo)}${et.mensal ? ' · ' + mesTxt(comp) : ' · ' + ano}) em <strong>${p.alvo.length} escola(s)</strong>.</div>`
+    + (p.ja.length ? `<p class="visual-tip">${p.ja.length} já estão com esta atividade marcada e ficam como estão.</p>` : '')
+    + (p.sem.length ? `<p class="visual-tip">${p.sem.length} não estão nesta etapa e serão ignoradas: ${nomes(p.sem)}.</p>` : '')
+    + (!p.alvo.length ? `<p class="form-error">Nenhuma escola selecionada tem esta atividade pendente.</p>` : ''),
+    async () => {
+      if (!p.alvo.length) return true;
+      const sub = $('active-form').querySelector('[type=submit]'), total = p.alvo.length, tot = { atualizadas: [], jaConcluidas: [], falhas: [] };
+      setOcupado(true);
+      try {
+        for (let i = 0; i < total; i += 20) {
+          sub.textContent = `Aplicando ${Math.min(i + 20, total)}/${total}…`;
+          const parte = p.alvo.slice(i, i + 20);
+          try {
+            const r = await api('salvarPed', { ETAPA: etK, ANO_LETIVO: ano, COMPETENCIA: comp, check: { chave, feito: true }, escolas: parte.map(x => x.e.ID_ESCOLA) }, novoIdOp());
+            aplicarMudancas(r.mudancas); ['atualizadas', 'jaConcluidas', 'falhas'].forEach(k => tot[k].push(...r.resultado[k]));
+          } catch (err) { if (err.codigo === 'SESSAO') throw err; parte.forEach(x => tot.falhas.push({ ID_ESCOLA: x.e.ID_ESCOLA, erro: err.message })); }
+        }
+      } finally { setOcupado(false); }
+      selCli.clear(); tot.falhas.forEach(f => selCli.add(f.ID_ESCOLA));
+      redesenhar(); guardarCopiaLocal();
+      resumoLote(rot, tot, p.ja.length, p.sem);
+      return false;
+    }, p.alvo.length ? `Confirmar (${p.alvo.length})` : 'Fechar');
 }
 
 /* ---------- Checklists ---------- */
@@ -1218,7 +1367,7 @@ function marcarCk(id, acao, botao) {
     if (acao === 'reabrir') Object.assign(c, { STATUS: 'Pendente', CONCLUIDO_EM: '', CONCLUIDO_POR: '' });
     else Object.assign(c, { STATUS: acao === 'concluir' ? 'Concluído' : 'Não se aplica', CONCLUIDO_EM: agora(), CONCLUIDO_POR: eu().id });
     return () => Object.assign(c, antes);
-  }, 'marcarChecklist', { ID_ITEM_CHECK: id, acao }, acao === 'reabrir' ? 'Item desmarcado.' : (c.CHAVE === 'ASSINADO_CLIENTE' && acao === 'concluir' ? 'Assinado! Onboarding liberado para o pedagógico.' : 'Marcado.'));
+  }, 'marcarChecklist', { ID_ITEM_CHECK: id, acao }, acao === 'reabrir' ? 'Item desmarcado.' : (c.CHAVE === 'ASSINADO_CLIENTE' && acao === 'concluir' ? 'Assinado! Acompanhamento pedagógico liberado.' : 'Marcado.'));
 }
 /** Lista das tentativas de contato (máx. configurado), com o próximo passo pendente. */
 function tentativasHtml(o) {
@@ -1345,7 +1494,9 @@ function corpoFicha(e, o) {
     case 6: {
       const ps = T('PEDAGOGICO').filter(p => p.ID_ESCOLA === id).sort((a, b) => String(b.DATA_HORA).localeCompare(a.DATA_HORA));
       const ctcsP = T('CONTRATACOES').filter(c => c.ID_ESCOLA === id).concat(T('RENOVACOES').filter(r => r.ID_ESCOLA === id && itensCk(r.ID_RENOVACAO, 'PEDAGOGICO').length).map(r => ({ ID_CONTRATACAO: r.ID_RENOVACAO, _ren: r })));
-      const blocos = ctcsP.map(c => { const it = itensCk(c.ID_CONTRATACAO, 'PEDAGOGICO'), p = progressoCk(it); return it.length ? `<section class="info-box"><h3>${c._ren ? 'Pós-renovação ' + esc(c._ren.ANO_LETIVO_DESTINO) : 'Acompanhamento pedagógico · ' + esc(c.ID_CONTRATACAO)}</h3><small>Concluídos <strong>${p.f}/${p.t}</strong></small><div class="progress"><span style="width:${p.pct}%"></span></div>${checklistHtml(it)}<p class="visual-tip">Cada acompanhamento mensal fica com prazo de 30 dias depois do anterior.</p></section>` : `<div class="notice">Contratação ${esc(c.ID_CONTRATACAO)}: o onboarding é liberado quando o contrato for marcado como “Assinado pelo cliente” na aba Comercial.</div>`; }).join('');
+      // v1.42: checklist antigo (onboarding, plataforma, treinamento, acompanhamentos) fica só para consulta
+      const antigos = ctcsP.map(c => { const it = itensCk(c.ID_CONTRATACAO, 'PEDAGOGICO'), p = progressoCk(it); return it.length ? `<div class="ck-hist"><strong>${c._ren ? 'Pós-renovação ' + esc(c._ren.ANO_LETIVO_DESTINO) : 'Contratação ' + esc(c.ID_CONTRATACAO)}</strong> · ${p.f}/${p.t}<ul>${it.map(i => `<li>${ckFeito(i) ? '✓' : '○'} ${esc(i.NOME)} <small class="secondary-text">${ckFeito(i) ? esc(i.STATUS) + ' em ' + dataHora(i.CONCLUIDO_EM) + (i.CONCLUIDO_POR ? ' · ' + esc(nomeUsuario(i.CONCLUIDO_POR)) : '') + (i.RESULTADO ? ' · ' + esc(i.RESULTADO) : '') : 'pendente'}</small></li>`).join('')}</ul></div>` : ''; }).join('');
+      const blocos = pedFichaHtml(e) + (antigos ? `<details class="ped-ant"><summary>Checklist pedagógico anterior (histórico, só consulta)</summary>${antigos}</details>` : '');
       return blocos + `<h3 class="sec-title">Registros pedagógicos</h3><div class="inline-actions">${btn('+ Registro pedagógico', 'new-ped', 'secondary')}</div>` + (ps.length ? ps.map(p => `<div class="timeline-item"><small>${dataHora(p.DATA_HORA)} · ${esc(nomeUsuario(p.RESPONSAVEL))}<span class="activity-type">${esc(p.TIPO_ATENDIMENTO)}</span> ${badge(p.STATUS || '—', p.STATUS === 'Realizado' ? 'teal' : 'orange')}</small><p>${esc(p.OBSERVACOES)}</p>${p.PARTICIPANTES ? `<p class="secondary-text">Participantes: ${esc(p.PARTICIPANTES)}</p>` : ''}${p.PROXIMA_ACAO ? `<p class="secondary-text">Próxima ação: ${esc(p.PROXIMA_ACAO)} (${data(p.PRAZO_PROXIMA_ACAO)})</p>` : ''}${btn('Editar', 'edit-ped', 'text', `data-ref="${esc(p.ID_PEDAGOGICO)}"`)}</div>`).join('') : vazio('Nenhum registro pedagógico.'));
     }
     case 7: {
@@ -2068,10 +2219,10 @@ function relatoriosPage() {
     + linhaProc('Renovação concluída', procs.filter(p => p.procC === 'REN' && p.etapaC === 'Concluído').length, 'C:REN|Concluído', 'sep')
     + linhaProc('Contratação de cliente novo em andamento', procs.filter(p => p.procC === 'COM' && p.etapaC !== 'Concluído').length, '')
     + linhaProc('Sem processo comercial aberto', procs.filter(p => p.etapaC === 'SEM' || (p.procC === 'COM' && p.etapaC === 'Concluído')).length, 'C:SEM');
-  const etP = colunasProc('PEDAGOGICO', procs, 'etapaP');
-  const painelPed = etP.map(n => linhaProc(n, procs.filter(p => p.etapaP === n).length, 'P:' + n)).join('')
-    + linhaProc('Processo pedagógico concluído', procs.filter(p => p.etapaP === 'Concluído').length, 'P:Concluído', 'sep')
-    + linhaProc('Pedagógico ainda não liberado', procs.filter(p => p.etapaP === 'SEM').length, 'P:SEM');
+  const anoP = pedAnoAtual(), compP = pedMesAtual(), cliP = procs.map(p => p.e);
+  const painelPed = PED_FLUXO().filter(et => et.base !== 'prospeccao').map(et => { const b = cliP.filter(e => pedAplica(et, e, anoP)), t = b.reduce((a, e) => { const q = pedProg(e.ID_ESCOLA, et, anoP, compP); return [a[0] + q.f, a[1] + q.t]; }, [0, 0]), pc = t[1] ? Math.round(t[0] / t[1] * 100) : 0;
+      return `<div class="funnel-row proc-row"><span>${et.n} · ${esc(et.titulo)}${et.mensal ? ' (' + mesTxt(compP) + ')' : ''}</span><div class="bar-track"><div class="bar-fill" style="width:${pc}%"></div></div><strong>${pc}%</strong><small class="secondary-text">${b.length} escola(s)</small>${b.length ? `<button class="link-button rel-ver" data-action="rel-ver" data-ref="K:PED" aria-label="Ver no kanban pedagógico">ver →</button>` : '<span></span>'}</div>`; }).join('')
+    + linhaProc('Pedagógico ainda não liberado', procs.filter(p => p.etapaP === 'SEM').length, 'P:SEM', 'sep');
   return heading('DADOS QUE ORIENTAM O CUIDADO', 'Relatórios', 'Indicadores calculados com os dados do CRM.', btn('Exportar escolas (CSV)', 'export-csv', 'secondary'))
     + `<div class="toolbar">${filtroRegiao()}${regiao ? `<small class="secondary-text">Indicadores filtrados pela região <strong>${esc(regiao)}</strong></small>` : ''}</div>`
     + `<section class="panel region-panel"><div class="panel-head"><h2>Clientes por região</h2>${badge(totCli + ' clientes na carteira', 'teal')}</div><div class="report-bars">${regs.map(x => `<div class="funnel-row ${regiao && regiao !== x.r ? 'dim-row' : ''}"><span>${esc(x.r)}</span><div class="bar-track"><div class="bar-fill" style="width:${x.cli / maxR * 100}%"></div></div><strong>${x.cli} ${x.cli === 1 ? 'cliente' : 'clientes'}</strong><small class="secondary-text">${pct(x.cli, totCli)} da carteira</small></div>`).join('')}</div><p class="visual-tip">Percentual = clientes da região ÷ total de clientes ativos (${totCli}) × 100. Região pela UF da escola.</p></section>`
@@ -2079,7 +2230,7 @@ function relatoriosPage() {
       + `<section class="stats">${alunos.map(x => `<div class="stat"><div class="stat-top">${esc(x.rot)}</div><div class="stat-value">${x.n.toLocaleString('pt-BR')}</div><div class="stat-note">alunos · ${x.esc} escola(s)</div></div>`).join('')}<div class="stat"><div class="stat-top">Total de alunos</div><div class="stat-value">${alunos.reduce((a, x) => a + x.n, 0).toLocaleString('pt-BR')}</div><div class="stat-note">${totC - semKit} de ${totC} clientes com kits ${anoA || ''}</div></div></section>`
       + `<p class="visual-tip">${anos.length ? `Soma da quantidade de alunos (coluna Qtde) dos kits contratados no ano letivo ${anoA}, pelo segmento de cada kit. Material do professor (Qtde Sec.) não entra.${semKit ? ` ${semKit} cliente(s) ainda sem kits nesse ano não entram na soma.` : ''}` : 'Ainda não há kits cadastrados para os clientes. Importe pelo relatório de contrato (Clientes → Importar kits do relatório).'}</p></section>`
     + `<div class="dashboard-grid"><section class="panel"><div class="panel-head"><h2>Clientes por processo comercial</h2>${badge(totC + ' clientes', 'teal')}</div><p class="secondary-text proc-legenda">Etapa atual da renovação (primeiro passo pendente) · % sobre ${totC} clientes${regiao ? ' da região' : ''}</p><div class="report-bars">${painelCom}</div></section>`
-    + `<section class="panel"><div class="panel-head"><h2>Clientes por processo pedagógico</h2>${badge(totC + ' clientes', 'teal')}</div><p class="secondary-text proc-legenda">Etapa atual do acompanhamento (primeiro passo pendente) · % sobre ${totC} clientes${regiao ? ' da região' : ''}</p><div class="report-bars">${painelPed}</div></section></div>`
+    + `<section class="panel"><div class="panel-head"><h2>Acompanhamento pedagógico ${anoP}</h2>${badge(totC + ' clientes', 'teal')}</div><p class="secondary-text proc-legenda">% das atividades do checklist concluídas em cada etapa, sobre as escolas a que a etapa se aplica${regiao ? ' (região)' : ''}</p><div class="report-bars">${painelPed}</div></section></div>`
     + `<section class="stats">${[[dinheiro(valorKits(ks)), 'Valor de referência dos kits', 'Contratos vigentes'], [ks.reduce((a, k) => a + Number(k.QUANTIDADE_CONTRATADA || 0), 0), 'Kits contratados', 'Contratos vigentes'], [base ? Math.round(ganhos / base * 100) + '%' : '—', 'Oportunidades ganhas', `${ganhos} de ${base} registradas`], [perdidasR.length, 'Não avançaram', 'Podem ser reabertas']].map(([n, t, s]) => `<div class="stat"><div class="stat-top">${t}</div><div class="stat-value">${n}</div><div class="stat-note">${s}</div></div>`).join('')}</section>`
     + `<div class="dashboard-grid"><section class="panel"><div class="panel-head"><h2>Oportunidades por responsável</h2>${badge('Em andamento')}</div><div class="report-bars">${ativos().map(u => { const n = leadsR.filter(o => o.RESPONSAVEL_ATUAL === u.ID_USUARIO).length; return `<div class="funnel-row"><span>${esc(u.NOME)}</span><div class="bar-track"><div class="bar-fill" style="width:${n / (leadsR.length || 1) * 100}%"></div></div><strong>${n}</strong></div>`; }).join('') || vazio('Sem dados.')}</div></section>`
     + `<section class="panel"><div class="panel-head"><h2>Motivos de não avanço</h2></div><div class="report-bars">${Object.entries(motivos).sort((a, b) => b[1] - a[1]).map(([m, n]) => `<div class="funnel-row"><span>${esc(m)}</span><div class="bar-track"><div class="bar-fill" style="width:${n / maxM * 100}%"></div></div><strong>${n}</strong></div>`).join('') || vazio('Nenhuma oportunidade encerrada.')}</div></section>`
@@ -2788,7 +2939,8 @@ addEventListener('click', async e => {
       case 'lixeira-apagar': formApagarDeVez(b.dataset.id); break;
       case 'ganhos-ver': if (ref === 'limpar') origemFiltro = ''; else { origemFiltro = 'GANHO_AND'; viewClientes = ref; if (ref === 'kcom') kanbanComProc = 'COM'; } render(); break;
       case 'kcom-proc': kanbanComProc = ref; render(); break;
-      case 'rel-ver': { const [tipo, val] = [ref.slice(0, 1), ref.slice(2)]; etapaComFiltro = tipo === 'C' ? (val === 'SEM' ? 'SEM' : val) : ''; etapaPedFiltro = tipo === 'P' ? val : ''; const r0 = regiao; setPage('clientes'); regiao = r0; etapaComFiltro = tipo === 'C' ? (val === 'SEM' ? 'SEM' : val) : ''; etapaPedFiltro = tipo === 'P' ? val : ''; viewClientes = 'lista'; render(); break; }
+      case 'ped-reg': formPedRegistro(b.dataset.id, b.dataset.et, Number(b.dataset.ano), b.dataset.comp || ''); break;
+      case 'rel-ver': { if (ref === 'K:PED') { const r0 = regiao; setPage('clientes'); regiao = r0; etapaComFiltro = ''; etapaPedFiltro = ''; viewClientes = 'kped'; render(); break; } const [tipo, val] = [ref.slice(0, 1), ref.slice(2)]; etapaComFiltro = tipo === 'C' ? (val === 'SEM' ? 'SEM' : val) : ''; etapaPedFiltro = tipo === 'P' ? val : ''; const r0 = regiao; setPage('clientes'); regiao = r0; etapaComFiltro = tipo === 'C' ? (val === 'SEM' ? 'SEM' : val) : ''; etapaPedFiltro = tipo === 'P' ? val : ''; viewClientes = 'lista'; render(); break; }
       case 'sync-retry': tentarDeNovo(); break;
       case 'hist-filtro': filtroHist = ref || ''; renderDetail(); break;
       case 'nota-rapida': {
@@ -2910,6 +3062,19 @@ addEventListener('change', async e => {
   if (el.id === 'origem-filter') { origemFiltro = el.value; if (origemFiltro.startsWith('GANHO') && viewClientes === 'kcom') kanbanComProc = 'COM'; render(); }
   if (el.id === 'etapa-com-filter') { etapaComFiltro = el.value; render(); }
   if (el.id === 'etapa-ped-filter') { etapaPedFiltro = el.value; render(); }
+  // v1.42: acompanhamento pedagógico por etapas
+  if (el.id === 'ped-ano') { pedAno = Number(el.value); pedMes = ''; render(); }
+  if (el.id === 'ped-mes') { pedMes = el.value; render(); }
+  if (el.id === 'ped-ano-ficha') { pedAnoFicha = Number(el.value); pedMesFicha = ''; redesenhar(); }
+  if (el.id === 'ped-mes-ficha') { pedMesFicha = el.value; redesenhar(); }
+  if (el.classList && el.classList.contains('ped-f-item')) { pedFiltro[el.dataset.et] = { item: el.value, status: (pedFiltro[el.dataset.et] || {}).status || 'P' }; render(); }
+  if (el.classList && el.classList.contains('ped-f-status')) { (pedFiltro[el.dataset.et] = pedFiltro[el.dataset.et] || {}).status = el.value; render(); }
+  if (el.classList && el.classList.contains('ped-ck')) {
+    const d = el.dataset; el.disabled = true;
+    try { await pedSalvar({ ID_ESCOLA: d.esc, ETAPA: d.et, ANO_LETIVO: Number(d.ano), COMPETENCIA: d.comp, check: { chave: d.k, feito: el.checked } }, el.checked ? 'Marcado.' : 'Desmarcado.'); }
+    catch (err) { el.checked = !el.checked; toast(err.message, true); }
+    finally { el.disabled = false; }
+  }
   if (el.dataset.task) {
     const t = T('TAREFAS').find(x => x.ID_TAREFA === el.dataset.task); if (!t) return;
     const novo = el.checked ? 'Concluída' : 'Aberta';
