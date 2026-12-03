@@ -371,6 +371,8 @@ footer{padding:8px 24px 12px}
 .ped-filtro{display:grid;gap:5px;margin-bottom:9px}.ped-filtro select{padding:5px 7px;border:1px solid #dcded4;border-radius:6px;background:#fffcf7;font-size:11px}.ped-f-n{font-size:10px;color:var(--muted)}
 .ped-toolbar label{display:inline-flex;align-items:center;gap:6px}.ped-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:16px}.ped-box h3 small{font-weight:400}.ped-box.nao-aplica{opacity:.6}.ped-campos p{font-size:12px;line-height:1.55;margin:4px 0;white-space:pre-wrap}
 .ped-ant{margin:10px 0;font-size:12px}.ped-ant summary{cursor:pointer;color:var(--teal-dark);font-weight:600}.ped-ant p{margin:6px 0;line-height:1.5}.ck-hist{margin:8px 0}.ck-hist ul{margin:4px 0 0 0;padding-left:18px}.ck-hist li{font-size:12px;margin:2px 0}
+/* v1.43: navegar entre fichas */
+.ficha-nav{display:inline-flex;align-items:center;gap:4px;margin-right:6px;padding:2px 4px;border:1px solid #e3e5dc;border-radius:999px;background:#fffcf7}.ficha-nav small{font-size:11px;color:var(--muted);min-width:54px;text-align:center}.ficha-nav .icon-button{width:30px;height:30px;font-size:20px;line-height:1}.ficha-nav .nav-prox:not([disabled]){background:var(--teal);color:#fff}.ficha-nav .icon-button[disabled]{opacity:.35;cursor:default}
 </style>
   <script>
     /* ===== ENDEREÇO DA API (link /exec do Apps Script) ===== */
@@ -403,7 +405,7 @@ footer{padding:8px 24px 12px}
   <div class="shell">
     <header class="topbar"><button class="icon-button menu-button" id="menu-toggle" aria-label="Abrir menu">☰</button><span id="breadcrumb">Visão geral</span><div class="top-actions"><label class="global-search"><span aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Buscar escola ou código ELP…" aria-label="Buscar escola em todo o CRM"></label><button type="button" class="sino" id="sino" data-action="sino" aria-label="E-mails novos">🔔</button><button class="sync" data-action="refresh" id="sync-status" title="Atualizar dados da planilha" style="background:none">Tudo salvo</button><span class="date-label" id="date-label"></span><span class="avatar small" id="top-avatar"></span></div></header>
     <main id="main" tabindex="-1"></main>
-    <footer>ALICERCES · CRM <span>Versão da tela 1.42 · 03/12/2026</span></footer>
+    <footer>ALICERCES · CRM <span>Versão da tela 1.43 · 03/12/2026</span></footer>
   </div>
   <dialog id="detail-dialog" class="detail-dialog" aria-labelledby="detail-title"><div id="detail-content"></div></dialog>
   <dialog id="form-dialog" class="form-dialog" aria-labelledby="form-title"><div id="form-content"></div></dialog>
@@ -1409,6 +1411,11 @@ function registrarTentativaRapida(o, canal, forcar) {
 }
 
 /* ---------- Ficha da escola ---------- */
+/* v1.43: navegar entre as fichas na ordem da tela de onde a ficha foi aberta (cards, lista ou kanban, com os filtros) */
+let navIds = [];
+function capturarNav(el) { if (!el || !el.closest('#main')) return; navIds = [...new Set([...$('main').querySelectorAll('[data-action^="open-school"][data-id]')].map(x => x.dataset.id))].filter(id => escola(id)); }
+function navFicha(passo) { const i = navIds.indexOf(detailId); if (i < 0 || !navIds.length) return; const j = i + passo; if (j < 0 || j >= navIds.length) return; const aba = detailTab; abrirEscola(navIds[j], aba); detail.querySelector('.dialog-body, .detail-body')?.scrollTo?.(0, 0); }
+function navHtml() { const i = navIds.indexOf(detailId); if (i < 0 || navIds.length < 2) return ''; return `<div class="ficha-nav" role="group" aria-label="Navegar entre escolas"><button class="icon-button" data-action="ficha-ant" ${i === 0 ? 'disabled' : ''} title="Escola anterior (←)" aria-label="Escola anterior">‹</button><small>${i + 1} de ${navIds.length}</small><button class="icon-button nav-prox" data-action="ficha-prox" ${i === navIds.length - 1 ? 'disabled' : ''} title="Próxima escola (→)" aria-label="Próxima escola">›</button></div>`; }
 function abrirEscola(id, aba = 0) { painelAtv = ''; if (id !== detailId) filtroHist = ''; detailId = id; detailTab = aba; renderDetail(true); if (!detail.open) detail.showModal(); }
 function renderDetail(forcar) {
   const e = escola(detailId); if (!e) { if (detail.open) detail.close(); return; }
@@ -1426,7 +1433,7 @@ function renderDetail(forcar) {
   const corpoAntes = detail.querySelector('.dialog-body'), rolagem = { corpo: corpoAntes ? corpoAntes.scrollTop : 0, dialogo: detail.scrollTop, aba: detailTab, id: detailId };
   requestAnimationFrame(() => { if (rolagem.aba !== detailTab || rolagem.id !== detailId) return; const c = detail.querySelector('.dialog-body'); if (c) c.scrollTop = rolagem.corpo; detail.scrollTop = rolagem.dialogo; });
   const o = oportunidadeDe(e.ID_ESCOLA), cli = e.STATUS_GERAL === 'Cliente';
-  $('detail-content').innerHTML = `<div class="dialog-head"><div><div class="eyebrow">${cli ? 'CLIENTE 360°' : 'FICHA DA ESCOLA'} · ${esc(e.ID_ESCOLA)}${e.CODIGO_ELP ? ' · ELP ' + esc(e.CODIGO_ELP) : ''}</div><h2 id="detail-title">${esc(e.NOME_ESCOLA)}</h2><p>${esc(e.CIDADE || '')}${e.UF ? ' · ' + esc(e.UF) : ''}${o ? ' · ' + esc(nomeUsuario(o.RESPONSAVEL_ATUAL)) : ''}${cli && e.CLIENTE_DESDE ? ' · ' + esc(desdeTxt(e)) : ''}</p><div class="detail-summary">${resumoFicha(e, o, cli)}</div>${cartinha(e.ID_ESCOLA, true)}</div><div class="head-acoes">${o && !encerrada(o) ? `<button type="button" class="button secondary perda-btn" data-action="close-opp" title="Não avançou (marcar perda)">👎 Marcar perda</button><button type="button" class="button ganho-btn" data-action="new-contract" title="Registrar ganho">👍 Marcar ganho</button>` : ''}<button class="icon-button" data-action="close-detail" aria-label="Fechar ficha">×</button></div></div><div class="detail-tabs" role="tablist" aria-label="Seções da ficha">${TABS.map((t, i) => TABS_OCULTAS.includes(i) ? '' : `<button role="tab" id="tab-${i}" aria-selected="${detailTab === i}" aria-controls="detail-panel" tabindex="${detailTab === i ? 0 : -1}" data-action="detail-tab" data-tab="${i}" class="${detailTab === i ? 'active' : ''}">${t}</button>`).join('')}</div><div class="dialog-body" role="tabpanel" id="detail-panel" aria-labelledby="tab-${detailTab}">${corpoFicha(e, o)}</div>`;
+  $('detail-content').innerHTML = `<div class="dialog-head"><div><div class="eyebrow">${cli ? 'CLIENTE 360°' : 'FICHA DA ESCOLA'} · ${esc(e.ID_ESCOLA)}${e.CODIGO_ELP ? ' · ELP ' + esc(e.CODIGO_ELP) : ''}</div><h2 id="detail-title">${esc(e.NOME_ESCOLA)}</h2><p>${esc(e.CIDADE || '')}${e.UF ? ' · ' + esc(e.UF) : ''}${o ? ' · ' + esc(nomeUsuario(o.RESPONSAVEL_ATUAL)) : ''}${cli && e.CLIENTE_DESDE ? ' · ' + esc(desdeTxt(e)) : ''}</p><div class="detail-summary">${resumoFicha(e, o, cli)}</div>${cartinha(e.ID_ESCOLA, true)}</div><div class="head-acoes">${o && !encerrada(o) ? `<button type="button" class="button secondary perda-btn" data-action="close-opp" title="Não avançou (marcar perda)">👎 Marcar perda</button><button type="button" class="button ganho-btn" data-action="new-contract" title="Registrar ganho">👍 Marcar ganho</button>` : ''}${navHtml()}<button class="icon-button" data-action="close-detail" aria-label="Fechar ficha">×</button></div></div><div class="detail-tabs" role="tablist" aria-label="Seções da ficha">${TABS.map((t, i) => TABS_OCULTAS.includes(i) ? '' : `<button role="tab" id="tab-${i}" aria-selected="${detailTab === i}" aria-controls="detail-panel" tabindex="${detailTab === i ? 0 : -1}" data-action="detail-tab" data-tab="${i}" class="${detailTab === i ? 'active' : ''}">${t}</button>`).join('')}</div><div class="dialog-body" role="tabpanel" id="detail-panel" aria-labelledby="tab-${detailTab}">${corpoFicha(e, o)}</div>`;
   $('detail-content').dataset.escola = detailId;
   ligarFormAtv(e, o, guardado);
   if (detailTab === 2) marcarLidosDaEscola(e.ID_ESCOLA); // v1.30: viu a aba Atividades → e-mails dela lidos
@@ -2900,7 +2907,9 @@ addEventListener('click', async e => {
       case 'logout': sair(false); break;
       case 'refresh': recarregar('Dados atualizados.'); break;
       case 'change-pass': telaSenha(false); break;
-      case 'open-school': if (formDialog.open) formDialog.close(); abrirEscola(b.dataset.id); break;
+      case 'open-school': if (formDialog.open) formDialog.close(); capturarNav(b); abrirEscola(b.dataset.id); break;
+      case 'ficha-ant': navFicha(-1); break;
+      case 'ficha-prox': navFicha(1); break;
       case 'event-detail': abrirEscola(b.dataset.id, 3); break;
       case 'close-detail': detail.close(); break;
       case 'close-form': formDialog.close(); break;
@@ -2949,7 +2958,7 @@ addEventListener('click', async e => {
         salvarEmSegundoPlano('ATIVIDADES', { ID_ESCOLA: esc_.ID_ESCOLA, ID_OPORTUNIDADE: o && !encerrada(o) ? o.ID_OPORTUNIDADE : '', TIPO_ATIVIDADE: $('nota-tipo').value, DESCRICAO: txt, DATA_HORA: agora(), USUARIO: eu().id }, 'tratativa', 'Tratativa registrada.');
         break;
       }
-      case 'open-school-tab': abrirEscola(b.dataset.id, Number(b.dataset.tab)); break;
+      case 'open-school-tab': capturarNav(b); abrirEscola(b.dataset.id, Number(b.dataset.tab)); break;
       case 'prev-month': mes--; if (mes < 0) { mes = 11; ano--; } render(); break;
       case 'next-month': mes++; if (mes > 11) { mes = 0; ano++; } render(); break;
       case 'today-month': mes = new Date().getMonth(); ano = new Date().getFullYear(); render(); break;
@@ -3105,6 +3114,8 @@ addEventListener('input', e => {
   }
 });
 addEventListener('keydown', e => {
+  // v1.43: ← → trocam de escola com a ficha aberta (fora de campos de texto e das abas)
+  if (detail.open && !formDialog.open && ['ArrowLeft', 'ArrowRight'].includes(e.key) && !e.altKey && !e.ctrlKey && !e.metaKey && !e.target.matches('input, textarea, select, [contenteditable], [contenteditable] *, [role="tab"]')) { e.preventDefault(); navFicha(e.key === 'ArrowRight' ? 1 : -1); return; }
   if (e.target.matches('[role="tab"]') && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
     e.preventDefault(); detailTab = e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : (detailTab + (e.key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length; renderDetail(); $('tab-' + detailTab).focus();
   }
