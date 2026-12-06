@@ -384,6 +384,10 @@ footer{padding:8px 24px 12px}
 /* v1.46: validado */
 .valid-toggle{display:inline-flex;align-items:center;gap:7px;margin-right:8px;padding:5px 12px 5px 9px;border:1px solid #e3e5dc;border-radius:999px;background:#fffcf7;cursor:pointer;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}.valid-toggle input{width:16px;height:16px;accent-color:var(--teal);cursor:pointer;margin:0}.valid-toggle.on{border-color:var(--teal);background:#e8f5f3;color:var(--teal-dark)}.valid-toggle small{font-weight:400;font-size:10px;color:var(--muted)}
 .selo-valid{display:inline-flex;align-items:center;font-size:10px;font-weight:700;color:var(--teal-dark);background:#e8f5f3;border:1px solid #b9d9d5;border-radius:999px;padding:2px 8px;white-space:nowrap}.client-card .selo-valid{position:absolute;top:11px;right:38px}.col-sel .selo-valid{display:block;margin-bottom:4px;width:max-content}
+/* v1.48: rolagem horizontal do kanban no topo */
+#main .kanban{scrollbar-width:none}#main .kanban::-webkit-scrollbar{height:0;display:none}
+.kanban-topscroll{overflow-x:auto;overflow-y:hidden;height:16px;margin:0 0 8px;scrollbar-width:auto;scrollbar-color:#9fcfc8 #eef3f1}.kanban-topscroll>div{height:1px}.kanban-topscroll[hidden]{display:none}
+.kanban-topscroll::-webkit-scrollbar{height:12px}.kanban-topscroll::-webkit-scrollbar-track{background:#eef3f1;border-radius:8px}.kanban-topscroll::-webkit-scrollbar-thumb{background:#9fcfc8;border-radius:8px}.kanban-topscroll::-webkit-scrollbar-thumb:hover{background:#50b0a7}
 </style>
   <script>
     /* ===== ENDEREÇO DA API (link /exec do Apps Script) ===== */
@@ -416,7 +420,7 @@ footer{padding:8px 24px 12px}
   <div class="shell">
     <header class="topbar"><button class="icon-button menu-button" id="menu-toggle" aria-label="Abrir menu">☰</button><span id="breadcrumb">Visão geral</span><div class="top-actions"><label class="global-search"><span aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Buscar escola ou código ELP…" aria-label="Buscar escola em todo o CRM"></label><button type="button" class="sino" id="sino" data-action="sino" aria-label="E-mails novos">🔔</button><button class="sync" data-action="refresh" id="sync-status" title="Atualizar dados da planilha" style="background:none">Tudo salvo</button><span class="date-label" id="date-label"></span><span class="avatar small" id="top-avatar"></span></div></header>
     <main id="main" tabindex="-1"></main>
-    <footer>ALICERCES · CRM <span>Versão da tela 1.46 · 03/12/2026</span></footer>
+    <footer>ALICERCES · CRM <span>Versão da tela 1.48 · 06/12/2026</span></footer>
   </div>
   <dialog id="detail-dialog" class="detail-dialog" aria-labelledby="detail-title"><div id="detail-content"></div></dialog>
   <dialog id="form-dialog" class="form-dialog" aria-labelledby="form-title"><div id="form-content"></div></dialog>
@@ -1365,6 +1369,25 @@ async function docEnviar(e) {
   await gravar('enviarDocumento', { ID_ESCOLA: e.ID_ESCOLA, TIPO: docTipo, REPRESENTANTE: t && t.rep ? docRep : '', nome: f.name, mime: f.type || 'application/octet-stream', base64 }, 'Documento salvo na pasta da escola.');
   docSel = null; docTipo = ''; renderDetail(true);
 }
+
+/* ---------- v1.48: barra de rolagem dos kanbans no topo, logo acima dos cabeçalhos ---------- */
+function barrasTopoKanban() {
+  document.querySelectorAll('#main .kanban').forEach(k => {
+    let t = k.previousElementSibling;
+    if (!t || !t.classList.contains('kanban-topscroll')) {
+      t = document.createElement('div'); t.className = 'kanban-topscroll'; t.setAttribute('aria-hidden', 'true'); t.innerHTML = '<div></div>';
+      k.before(t);
+      t.addEventListener('scroll', () => { if (k.scrollLeft !== t.scrollLeft) k.scrollLeft = t.scrollLeft; }, { passive: true });
+      k.addEventListener('scroll', () => { if (t.scrollLeft !== k.scrollLeft) t.scrollLeft = k.scrollLeft; }, { passive: true });
+    }
+    t.firstChild.style.width = k.scrollWidth + 'px';
+    t.hidden = k.scrollWidth <= k.clientWidth + 1;
+    if (t.scrollLeft !== k.scrollLeft) t.scrollLeft = k.scrollLeft;
+  });
+}
+(() => { let agendado = 0; const vez = () => { if (agendado) return; agendado = requestAnimationFrame(() => { agendado = 0; barrasTopoKanban(); }); };
+  const iniciar = () => { const m = document.getElementById('main'); if (!m) return; new MutationObserver(vez).observe(m, { childList: true, subtree: true }); addEventListener('resize', vez); vez(); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar(); })();
 
 /* ---------- Checklists ---------- */
 const itensCk = (idCtc, proc) => T('CHECKLIST').filter(c => c.ID_CONTRATACAO === idCtc && c.PROCESSO === proc).sort((a, b) => Number(a.ORDEM) - Number(b.ORDEM));
