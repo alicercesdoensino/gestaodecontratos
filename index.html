@@ -390,6 +390,7 @@ footer{padding:8px 24px 12px}
 .kanban-topscroll::-webkit-scrollbar{height:12px}.kanban-topscroll::-webkit-scrollbar-track{background:#eef3f1;border-radius:8px}.kanban-topscroll::-webkit-scrollbar-thumb{background:#9fcfc8;border-radius:8px}.kanban-topscroll::-webkit-scrollbar-thumb:hover{background:#50b0a7}
 .exp-kanban{grid-template-columns:repeat(3,minmax(250px,1fr))}.exp-card .card-head{margin-bottom:8px}.exp-tags{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px}.exp-prazo{font-size:11px}.exp-venc{color:#a93226}.exp-perto{color:#b35a12}.exp-ok{color:var(--teal-dark)}.exp-env{color:var(--muted);font-weight:600}.exp-btn{padding:7px 10px;font-size:11px}.exp-card .card-acoes{display:flex;align-items:center;gap:4px}.exp-alerta{margin-top:8px;font-size:10px;color:#a93226;font-weight:600}.exp-legenda{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}.exp-legenda span{display:inline-flex;align-items:center;gap:5px}.exp-legenda i{width:10px;height:10px;border-radius:3px;display:inline-block}.exp-st-sel,.exp-pv{padding:6px 8px;border:1px solid #dedfd4;border-radius:6px;font-size:12px;background:#fffcf7;color:var(--ink)}.exp-pv{width:90px}.exp-st-sel.exp-st-1{background:#fff0e3;border-color:var(--orange)}.exp-st-sel.exp-st-2{background:var(--soft);border-color:var(--teal)}.exp-info{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;background:var(--bg);border-radius:8px;padding:10px 12px;font-size:12px;margin:-6px 0 16px}.exp-prev{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px dashed var(--teal);border-radius:8px;padding:12px;font-size:13px;margin-bottom:6px}.exp-prev strong{font-size:16px;color:var(--teal-dark)}
 .exp-obrig{margin-top:8px;font-size:10px;color:#9a4d0e;background:#fff0e3;border-radius:6px;padding:5px 7px;font-weight:600}
+.exp-qtd{border:1px solid var(--border);border-radius:10px;padding:10px 12px 4px;margin:0 0 14px}.exp-qtd legend{font-size:11px;font-weight:700;padding:0 4px}.exp-qtd-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.exp-qtd-grid label{font-size:10px;font-weight:600;display:flex;flex-direction:column;gap:3px}.exp-qtd-grid input{padding:7px;border:1px solid #dce1d7;border-radius:6px;width:100%;background:#fffefb}.exp-qtd-tot{font-size:12px;margin:8px 0}.exp-selbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;background:var(--teal-dark);color:#fff;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:12px}.exp-selbar .spacer{flex:1}.exp-selbar .button.secondary{background:#fff}.exp-selbar .button.text{color:#fff}.exp-tab tr.exp-sel td{background:#f2faf8}.exp-tab tr.exp-dia td{background:#f6f1e9;font-size:11px;font-weight:700;color:var(--teal-dark);padding:7px 12px}
 </style>
   <script>
     /* ===== ENDEREÇO DA API (link /exec do Apps Script) ===== */
@@ -422,7 +423,7 @@ footer{padding:8px 24px 12px}
   <div class="shell">
     <header class="topbar"><button class="icon-button menu-button" id="menu-toggle" aria-label="Abrir menu">☰</button><span id="breadcrumb">Visão geral</span><div class="top-actions"><label class="global-search"><span aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Buscar escola ou código ELP…" aria-label="Buscar escola em todo o CRM"></label><button type="button" class="sino" id="sino" data-action="sino" aria-label="E-mails novos">🔔</button><button class="sync" data-action="refresh" id="sync-status" title="Atualizar dados da planilha" style="background:none">Tudo salvo</button><span class="date-label" id="date-label"></span><span class="avatar small" id="top-avatar"></span></div></header>
     <main id="main" tabindex="-1"></main>
-    <footer>ALICERCES · CRM <span>Versão da tela 1.50 · 10/12/2026</span></footer>
+    <footer>ALICERCES · CRM <span>Versão da tela 1.51 · 10/12/2026</span></footer>
   </div>
   <dialog id="detail-dialog" class="detail-dialog" aria-labelledby="detail-title"><div id="detail-content"></div></dialog>
   <dialog id="form-dialog" class="form-dialog" aria-labelledby="form-title"><div id="form-content"></div></dialog>
@@ -997,9 +998,9 @@ function cardLead(o) {
 }
 
 /* ---------- v1.49: Expedição (fila de pedidos) ----------
-   Boleto: previsão de saída pela posição na fila (dias úteis por pedido × pedidos à frente).
+   v1.51: fila por capacidade diária — até 7 escolas/dia de até 150 alunos, 3/dia acima disso (mescladas por fração do dia).
    Site: data de corte + 7 dias úteis. Não conta sábado, domingo e feriado nacional. */
-let visaoExp = 'fila', formaExp = '';
+let visaoExp = 'fila', formaExp = '', acabExp = ''; const selExp = new Set();
 const EXP_ST = ['Não iniciado', 'Em expedição', 'Enviado'];
 const cfgNum = (k, p) => { const v = Number(String(((D && D.config[k]) || {}).valor || '').replace(',', '.')); return v > 0 ? v : p; };
 const carnavalFeriado = () => /^(sim|s|1|true|x)$/i.test(String(((D && D.config.EXPEDICAO_CARNAVAL_FERIADO) || {}).valor || '').trim());
@@ -1035,69 +1036,123 @@ function limiteExp(x) {
 }
 const anoAlvoExp = () => { const h = hoje(); return Number(h.slice(0, 4)) + (Number(h.slice(5, 7)) >= 7 ? 1 : 0); };
 const ctrAtivo = c => c && !c.DATA_RESCISAO && !/rescind|encerr|cancel/i.test(String(c.STATUS || ''));
-const chaveExp = x => { const c = T('CONTRATOS').find(k => k.ID_CONTRATO === x.ID_CONTRATO) || contratosDe(x.ID_ESCOLA).filter(ctrAtivo)[0]; return c ? String(c.CHAVE || '') : ''; };
-/** Todos os pedidos (não excluídos) com previsão, posição e urgência calculadas. */
-function pedidosExp() {
-  const h = hoje(), dias = cfgNum('EXPEDICAO_DIAS_POR_PEDIDO', 3), par = cfgNum('EXPEDICAO_PEDIDOS_SIMULTANEOS', 1);
-  const rs = T('EXPEDICAO').filter(x => !x.EXCLUIDO_EM).map(x => ({ ...x, esc: escola(x.ID_ESCOLA) })).filter(x => x.esc);
-  const bol = rs.filter(x => x.FORMA !== 'Site' && x.STATUS !== 'Enviado');
-  const emExp = bol.filter(x => x.STATUS === 'Em expedição').sort((a, b) => String(a.INICIADO_EM).localeCompare(String(b.INICIADO_EM)));
-  const nao = bol.filter(x => x.STATUS !== 'Em expedição').sort((a, b) => dia(a.DATA_PEDIDO).localeCompare(dia(b.DATA_PEDIDO)) || String(a.ENTROU_EM).localeCompare(String(b.ENTROU_EM)) || String(a.ID_EXPEDICAO).localeCompare(String(b.ID_EXPEDICAO)));
-  const base = baseFila();
-  emExp.forEach(x => { const ini = dia(x.INICIADO_EM) || h; x.prev = somarUteis(ini > base ? ini : base, dias); });
-  nao.forEach((x, k) => { x.pos = k + 1; x.prev = somarUteis(base, dias * (Math.floor((k + emExp.length) / par) + 1)); });
+const ctrExp = x => T('CONTRATOS').find(k => k.ID_CONTRATO === x.ID_CONTRATO) || contratosDe(x.ID_ESCOLA).filter(ctrAtivo).sort((a, b) => Number(b.ANO_LETIVO_FINAL || 0) - Number(a.ANO_LETIVO_FINAL || 0))[0] || null;
+const chaveExp = x => { const c = ctrExp(x); return c ? String(c.CHAVE || '') : ''; };
+/* v1.51: faixas do pedido e acabamento (encadernado/furado) tirado dos kits do contrato */
+const FAIXAS_EXP = ['Infantil 1', 'Infantil 2', 'Infantil 3', 'Infantil 4', 'Infantil 5', '1º ano', '2º ano', '3º ano', '4º ano', '5º ano', '6º ano', '7º ano', '8º ano', '9º ano'];
+function faixaDoKit(k) {
+  const t = norm([k.FAIXA_ETARIA_ANO, k.PRODUTO_KIT].join(' ')).toUpperCase();
+  let m = t.match(/INFANTIL\s*(\d)/); if (m) return 'Infantil ' + m[1];
+  m = t.match(/(?:INICIAIS|FINAIS)\s*(\d)/) || t.match(/\b(\d)\s*(?:O|º|°)?\s*ANO\b/); return m ? m[1] + 'º ano' : '';
+}
+function kitsExp(idEscola) {
+  const ks = T('KITS_CONTRATADOS').filter(k => k.ID_ESCOLA === idEscola); if (!ks.length) return [];
+  const alvo = anoAlvoExp(), anos = ks.map(k => Number(k.ANO_LETIVO) || 0);
+  const ano = anos.includes(alvo) ? alvo : Math.max(...anos.filter(a => a <= alvo), 0) || Math.max(...anos);
+  return ks.filter(k => (Number(k.ANO_LETIVO) || 0) === ano);
+}
+function acabamentoExp(idEscola) { // só Infantil 4 ao 9º ano (Infantil 1 a 3 é sempre furado)
+  let enc = false, fur = false;
+  kitsExp(idEscola).forEach(k => {
+    if (k.QUANTIDADE_CONTRATADA !== '' && k.QUANTIDADE_CONTRATADA !== undefined && Number(k.QUANTIDADE_CONTRATADA) <= 0) return;
+    const f = faixaDoKit(k); if (!f || /^Infantil [123]$/.test(f)) return;
+    const t = norm(k.PRODUTO_KIT).toUpperCase();
+    if (/ENCADERN/.test(t)) enc = true; else if (/FURAD/.test(t)) fur = true;
+  });
+  return enc && fur ? 'Mesclado' : enc ? 'Encadernado' : fur ? 'Furado' : '';
+}
+function contratadosPorFaixa(idEscola) { const o = {}; kitsExp(idEscola).forEach(k => { const f = faixaDoKit(k); if (f) o[f] = (o[f] || 0) + (Number(k.QUANTIDADE_CONTRATADA) || 0); }); return o; }
+const qtdsExp = x => { try { return x.QUANTIDADES ? (typeof x.QUANTIDADES === 'string' ? JSON.parse(x.QUANTIDADES) : x.QUANTIDADES) : {}; } catch { return {}; } };
+const ACAB_COR = { Encadernado: 'teal', Furado: 'orange', Mesclado: 'purple' };
+const acabBadge = a => a ? badge(a, ACAB_COR[a]) : '<span class="secondary-text">—</span>';
+const limiteAlunos = () => cfgNum('EXPEDICAO_LIMITE_ALUNOS', 150);
+/** Todos os pedidos (não excluídos) com previsão (dia de saída pela capacidade diária), posição e urgência. extra = pedido simulado do formulário. */
+function pedidosExp(extra) {
+  const h = hoje(), capP = cfgNum('EXPEDICAO_ESCOLAS_DIA_ATE_LIMITE', 7), capG = cfgNum('EXPEDICAO_ESCOLAS_DIA_ACIMA_LIMITE', 3), lim = limiteAlunos();
+  const rs = T('EXPEDICAO').filter(x => !x.EXCLUIDO_EM && (!extra || x.ID_EXPEDICAO !== extra.ID_EXPEDICAO)).concat(extra ? [extra] : [])
+    .map(x => ({ ...x, esc: escola(x.ID_ESCOLA) })).filter(x => x.esc);
   rs.forEach(x => {
-    x.chave = chaveExp(x);
-    x.limite = limiteExp(x);
-    if (x.FORMA === 'Site') x.prev = x.limite;
-    x.agendado = false; // v1.50: escola de site com corte programado já aparece na fila
-    x.ref = x.FORMA === 'Site' ? 'Corte ' + ddmm(x.DATA_CORTE) : 'Pedido ' + ddmm(x.DATA_PEDIDO);
+    const c = ctrExp(x); x.chave = c ? String(c.CHAVE || '') : ''; x.formaCom = (c && c.FORMA_COMERCIALIZACAO) || x.FORMA;
+    x.acab = acabamentoExp(x.ID_ESCOLA);
+    x.alunos = Number(x.TOTAL_ALUNOS) || 0; x.alunosEst = false;
+    if (!x.alunos) { x.alunos = Object.values(contratadosPorFaixa(x.ID_ESCOLA)).reduce((a, b) => a + b, 0); x.alunosEst = x.alunos > 0; }
+    x.grande = x.alunos > lim; x.peso = x.grande ? 1 / capG : 1 / capP;
+    x.limite = limiteExp(x); x.refData = dia(x.FORMA === 'Site' ? x.DATA_CORTE : x.DATA_PEDIDO) || '9999';
+  });
+  // fila única: em expedição primeiro; depois pela data do pedido (boleto) ou de corte (site). Site só sai depois do corte.
+  const pend = rs.filter(x => x.STATUS !== 'Enviado').sort((a, b) => (a.STATUS === 'Em expedição' ? 0 : 1) - (b.STATUS === 'Em expedição' ? 0 : 1)
+    || (a.STATUS === 'Em expedição' ? String(a.INICIADO_EM).localeCompare(String(b.INICIADO_EM)) : 0)
+    || a.refData.localeCompare(b.refData) || String(a.ENTROU_EM).localeCompare(String(b.ENTROU_EM)) || String(a.ID_EXPEDICAO).localeCompare(String(b.ID_EXPEDICAO)));
+  let pos = 0; pend.forEach(x => { if (x.STATUS === 'Não iniciado') x.pos = ++pos; });
+  const ini = inicioExp(); let d = new Date((ini > h ? ini : h) + 'T12:00:00'); while (!diaUtil(d)) d.setDate(d.getDate() + 1);
+  let resto = pend.filter(x => x.refData !== '9999' || x.FORMA !== 'Site'), guarda = 0;
+  pend.filter(x => x.FORMA === 'Site' && x.refData === '9999').forEach(x => { x.prev = ''; });
+  while (resto.length && guarda++ < 800) {
+    const dia_ = isoDe(d); let carga = 0; const fica = [];
+    resto.forEach(x => { if (x.FORMA === 'Site' && x.refData > dia_) { fica.push(x); return; } if (carga + x.peso <= 1 + 1e-9) { carga += x.peso; x.prev = dia_; } else fica.push(x); });
+    resto = fica; do { d.setDate(d.getDate() + 1); } while (!diaUtil(d));
+  }
+  rs.forEach(x => {
     if (x.STATUS === 'Enviado') { x.urg = 'env'; x.prazoTxt = 'Enviado ' + ddmm(x.ENVIADO_EM); return; }
     x.falta = x.prev ? uteisAte(h, x.prev) : 99;
-    if (x.limite) { // v1.50: a cor segue o prazo obrigatório
-      const fl = uteisAte(h, x.limite);
-      x.urg = x.limite < h || x.limite < inicioExp() || (x.prev && x.prev > x.limite) ? 'venc' : fl <= 3 ? 'perto' : 'ok';
-    } else x.urg = !x.prev ? 'ok' : x.prev < h ? 'venc' : x.falta <= 3 ? 'perto' : 'ok';
-    x.alerta = x.FORMA !== 'Site' && x.limite && x.prev > x.limite;
-    x.prazoTxt = x.FORMA === 'Site' ? 'Sair até ' + ddmm(x.prev) + (x.prev && x.prev < h ? ' · vencido' : x.falta <= 3 ? ` · ${x.falta} dia(s) útil(eis)` : '')
-      : (x.prev < h ? 'Venceu ' : 'Previsão ') + ddmm(x.prev);
+    if (x.limite) { const fl = uteisAte(h, x.limite); x.urg = x.limite < h || x.limite < ini || (x.prev && x.prev > x.limite) ? 'venc' : fl <= 3 ? 'perto' : 'ok'; }
+    else x.urg = !x.prev ? 'ok' : x.prev < h ? 'venc' : x.falta <= 3 ? 'perto' : 'ok';
+    x.alerta = x.limite && x.prev > x.limite;
+    x.prazoTxt = x.prev ? 'Previsão ' + ddmm(x.prev) : 'Sem data de corte';
   });
   return rs;
 }
 const EXP_COR = { venc: '#c0392b', perto: 'var(--orange)', ok: 'var(--teal)', env: '#a9b3ad' };
 function filtrarExp(rs) {
   const q = norm(query);
-  return rs.filter(x => (!formaExp || x.FORMA === formaExp) && naRegiao(x.esc)
+  return rs.filter(x => (!formaExp || x.formaCom === formaExp) && (!acabExp || x.acab === acabExp) && naRegiao(x.esc)
     && (!q || norm([x.esc.NOME_ESCOLA, x.esc.CODIGO_ELP, x.esc.CIDADE, x.chave, x.PRE_VENDA].join(' ')).includes(q)));
 }
+const alunosTxt = x => x.alunos ? `${x.alunosEst ? '~' : ''}${x.alunos} alunos` : 'Alunos —';
 function cardExp(x) {
   const prox = x.STATUS === 'Não iniciado' ? ['Em expedição', 'Iniciar expedição ›'] : x.STATUS === 'Em expedição' ? ['Enviado', 'Marcar enviado ✓'] : null;
-  return `<article class="lead-card exp-card" style="border-top:4px solid ${EXP_COR[x.urg]}"><div class="card-head"><div><h3>${escolaBtn(x.esc)}</h3><p class="location">ELP ${esc(x.esc.CODIGO_ELP || '—')}${x.chave ? ' · ' + esc(x.chave) : ''}${x.esc.UF ? ' · ' + esc(x.esc.UF) : ''}</p></div>${x.pos ? `<span class="pill" title="Posição na fila de boleto">nº ${x.pos}</span>` : ''}</div>`
-    + `<div class="exp-tags">${badge(x.FORMA, x.FORMA === 'Site' ? 'orange' : 'teal')}${badge(x.ref, '')}${badge(x.PRE_VENDA ? 'Pré-venda ' + x.PRE_VENDA : 'Sem pré-venda', '')}</div>`
-    + `<div class="card-bottom"><strong class="exp-prazo exp-${x.urg}">${esc(x.prazoTxt)}</strong><span class="card-acoes"><button type="button" class="icon-button" data-action="exp-editar" data-ref="${esc(x.ID_EXPEDICAO)}" title="Editar pedido" aria-label="Editar pedido">✎</button>${prox ? `<button type="button" class="button secondary exp-btn" data-action="exp-status" data-ref="${esc(x.ID_EXPEDICAO)}" data-st="${prox[0]}">${prox[1]}</button>` : ''}</span></div>${x.FORMA !== 'Site' && x.limite && x.STATUS !== 'Enviado' ? `<p class="exp-obrig">Pedido até 30/11 · tem que sair da editora até ${ddmm(x.limite)}</p>` : ''}${x.alerta ? `<p class="exp-alerta">A previsão pela fila passa de ${ddmm(x.limite)}</p>` : ''}</article>`;
+  return `<article class="lead-card exp-card" style="border-top:4px solid ${EXP_COR[x.urg]}"><div class="card-head"><div><h3>${escolaBtn(x.esc)}</h3><p class="location">ELP ${esc(x.esc.CODIGO_ELP || '—')}${x.chave ? ' · ' + esc(x.chave) : ''}${x.esc.UF ? ' · ' + esc(x.esc.UF) : ''}</p></div>${x.pos ? `<span class="pill" title="Posição na fila">nº ${x.pos}</span>` : ''}</div>`
+    + `<div class="exp-tags">${badge(x.formaCom || x.FORMA, x.FORMA === 'Site' ? 'orange' : 'teal')}${x.acab ? acabBadge(x.acab) : ''}${badge(alunosTxt(x), x.grande ? 'red' : '')}</div>`
+    + `<div class="exp-tags">${badge(x.FORMA === 'Site' ? 'Corte ' + ddmm(x.DATA_CORTE) : 'Pedido ' + ddmm(x.DATA_PEDIDO), '')}${badge(x.PRE_VENDA ? 'Pré-venda ' + x.PRE_VENDA : 'Sem pré-venda', '')}</div>`
+    + `<div class="card-bottom"><strong class="exp-prazo exp-${x.urg}">${esc(x.prazoTxt)}</strong><span class="card-acoes"><button type="button" class="icon-button" data-action="exp-editar" data-ref="${esc(x.ID_EXPEDICAO)}" title="Editar pedido" aria-label="Editar pedido">✎</button>${prox ? `<button type="button" class="button secondary exp-btn" data-action="exp-status" data-ref="${esc(x.ID_EXPEDICAO)}" data-st="${prox[0]}">${prox[1]}</button>` : ''}</span></div>`
+    + (x.limite && x.STATUS !== 'Enviado' ? `<p class="exp-obrig">${x.FORMA === 'Site' ? 'Site: corte + 7 dias úteis' : 'Pedido até 30/11'} · tem que sair da editora até ${ddmm(x.limite)}</p>` : '')
+    + (x.alerta ? `<p class="exp-alerta">A previsão pela fila passa de ${ddmm(x.limite)}</p>` : '') + `</article>`;
+}
+function barraSelExp(rs) {
+  const sel = rs.filter(x => selExp.has(x.ID_EXPEDICAO)); if (!sel.length) return '';
+  const tot = sel.reduce((a, x) => a + (x.alunos || 0), 0), est = sel.some(x => x.alunosEst), grandes = sel.filter(x => x.grande).length;
+  return `<div class="exp-selbar" role="region" aria-label="Pedidos selecionados"><strong>${sel.length} escola(s) selecionada(s)</strong><span>${est ? '~' : ''}${tot} alunos</span><span>${sel.length - grandes} até ${limiteAlunos()} alunos · ${grandes} acima</span><span class="spacer"></span>${['Não iniciado', 'Em expedição', 'Enviado'].map(s => btn(s === 'Enviado' ? 'Marcar enviado' : s === 'Em expedição' ? 'Em expedição' : 'Voltar p/ não iniciado', 'exp-lote', s === 'Enviado' ? '' : 'secondary', `data-st="${s}"`)).join('')}${btn('Limpar', 'exp-sel-limpar', 'text')}</div>`;
 }
 function expedicaoPage() {
   const todos = pedidosExp(), rs = filtrarExp(todos), h = hoje();
-  const dias = cfgNum('EXPEDICAO_DIAS_POR_PEDIDO', 3), par = cfgNum('EXPEDICAO_PEDIDOS_SIMULTANEOS', 1);
+  const capP = cfgNum('EXPEDICAO_ESCOLAS_DIA_ATE_LIMITE', 7), capG = cfgNum('EXPEDICAO_ESCOLAS_DIA_ACIMA_LIMITE', 3);
+  const formas = [...new Set(todos.map(x => x.formaCom).filter(Boolean))].sort();
   const seg = (v, t) => `<button data-action="exp-visao" data-ref="${v}" class="${visaoExp === v ? 'active' : ''}" aria-pressed="${visaoExp === v}">${t}</button>`;
-  const toolbar = `<div class="toolbar"><input id="page-search" type="search" value="${esc(query)}" placeholder="Buscar escola, código ELP, chave ou pré-venda" aria-label="Filtrar"><select id="exp-forma-filter" aria-label="Forma"><option value="">Boleto e site</option>${['Boleto', 'Site'].map(f => `<option ${formaExp === f ? 'selected' : ''}>${f}</option>`).join('')}</select>${filtroRegiao()}<span class="spacer"></span><div class="segmented" aria-label="Visualização">${seg('fila', '▥ Fila')}${seg('lista', '☰ Lista')}${seg('cortes', '✂ Cortes programados')}</div></div>`;
-  const legenda = `<p class="visual-tip exp-legenda"><span><i style="background:#c0392b"></i>Prazo vencido</span><span><i style="background:var(--orange)"></i>Sai em até 3 dias úteis</span><span><i style="background:var(--teal)"></i>No prazo</span> · Envios a partir de ${data(inicioExp())} (chegada do estoque) · Boleto: ordem da data do pedido, ${dias} dia(s) útil(eis) por pedido, ${par} por vez; pedido até 30/11 sai até 05/01 · Site: corte + 7 dias úteis · sem fins de semana e feriados nacionais${carnavalFeriado() ? ' (Carnaval conta como feriado)' : ''}</p>`;
+  const toolbar = `<div class="toolbar"><input id="page-search" type="search" value="${esc(query)}" placeholder="Buscar escola, código ELP, chave ou pré-venda" aria-label="Filtrar"><select id="exp-forma-filter" aria-label="Forma de comercialização"><option value="">Todas as formas</option>${formas.map(f => `<option ${formaExp === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select><select id="exp-acab-filter" aria-label="Acabamento"><option value="">Todos os acabamentos</option>${['Encadernado', 'Furado', 'Mesclado'].map(a => `<option ${acabExp === a ? 'selected' : ''}>${a}</option>`).join('')}</select>${filtroRegiao()}<span class="spacer"></span><div class="segmented" aria-label="Visualização">${seg('fila', '▥ Fila')}${seg('lista', '☰ Lista')}${seg('cortes', '✂ Cortes programados')}</div></div>`;
+  const legenda = `<p class="visual-tip exp-legenda"><span><i style="background:#c0392b"></i>Prazo vencido / não cumpre</span><span><i style="background:var(--orange)"></i>Prazo em até 3 dias úteis</span><span><i style="background:var(--teal)"></i>No prazo</span> · Envios a partir de ${data(inicioExp())} · Capacidade: ${capP} escolas/dia de até ${limiteAlunos()} alunos ou ${capG}/dia acima disso (mescladas no mesmo dia) · Ordem: data do pedido (boleto) ou de corte (site) · Boleto com pedido até 30/11 sai até 05/01 · Site: corte + 7 dias úteis · sem fins de semana e feriados nacionais${carnavalFeriado() ? ' (Carnaval conta)' : ''} · “~” = alunos do contrato (pedido sem quantidades)</p>`;
   let corpo;
   if (visaoExp === 'cortes') corpo = cortesExp(todos);
   else if (visaoExp === 'lista') {
     const ordem = { 'Em expedição': 0, 'Não iniciado': 1, 'Enviado': 2 };
     const l = rs.slice().sort((a, b) => (ordem[a.STATUS] - ordem[b.STATUS]) || (a.STATUS === 'Enviado' ? String(b.ENVIADO_EM).localeCompare(String(a.ENVIADO_EM)) : String(a.prev || '9').localeCompare(String(b.prev || '9')) || (a.pos || 0) - (b.pos || 0)));
-    corpo = `<section class="panel table-wrap"><table><thead><tr><th>CÓD. ELP</th><th>CHAVE</th><th>STATUS</th><th>NOME FANTASIA</th><th>UF</th><th>REGIÃO</th><th>FORMA</th><th>PRÉ-VENDA</th><th>ENTROU NA FILA</th><th>PEDIDO / CORTE</th><th>PREVISÃO DE SAÍDA</th><th>PRAZO OBRIGATÓRIO</th><th></th></tr></thead><tbody>${l.map(x => `<tr><td>${esc(x.esc.CODIGO_ELP || '—')}</td><td>${x.chave ? `<code>${esc(x.chave)}</code>` : '—'}</td><td><select class="exp-st-sel exp-st-${EXP_ST.indexOf(x.STATUS)}" data-ref="${esc(x.ID_EXPEDICAO)}" aria-label="Status de ${esc(x.esc.NOME_ESCOLA)}">${EXP_ST.map(s => `<option ${s === x.STATUS ? 'selected' : ''}>${s}</option>`).join('')}</select></td><td>${escolaBtn(x.esc)}</td><td>${esc(x.esc.UF || '—')}</td><td>${esc(regiaoDe(x.esc.UF))}</td><td>${badge(x.FORMA, x.FORMA === 'Site' ? 'orange' : 'teal')}</td><td><input class="exp-pv" data-ref="${esc(x.ID_EXPEDICAO)}" value="${esc(x.PRE_VENDA || '')}" placeholder="nº" maxlength="60" aria-label="Pré-venda de ${esc(x.esc.NOME_ESCOLA)}"></td><td>${x.ENTROU_EM ? data(x.ENTROU_EM) : '—'}</td><td>${esc(x.ref)}</td><td><strong class="exp-prazo exp-${x.urg}">${esc(x.prazoTxt)}</strong>${x.pos ? `<small class="secondary-text">nº ${x.pos} na fila</small>` : ''}</td><td>${x.limite ? `<strong class="${x.alerta || x.urg === 'venc' ? 'exp-venc' : ''}">${data(x.limite)}</strong>` : '<span class="secondary-text">—</span>'}</td><td><button type="button" class="icon-button" data-action="exp-editar" data-ref="${esc(x.ID_EXPEDICAO)}" title="Editar pedido" aria-label="Editar pedido">✎</button></td></tr>`).join('')}</tbody></table>${!l.length ? vazio('Nenhum pedido encontrado.') : ''}</section>`;
+    listaExpAtual = l;
+    const todasSel = l.length && l.every(x => selExp.has(x.ID_EXPEDICAO));
+    let diaAnt = '';
+    corpo = legenda + barraSelExp(todos) + `<section class="panel table-wrap"><table class="exp-tab"><thead><tr><th><input type="checkbox" id="exp-sel-todas" ${todasSel ? 'checked' : ''} aria-label="Selecionar todos"></th><th>CÓD. ELP</th><th>CHAVE</th><th>STATUS</th><th>NOME FANTASIA</th><th>UF</th><th>FORMA DE COMERCIALIZAÇÃO</th><th>ACABAMENTO</th><th>ALUNOS</th><th>PRÉ-VENDA</th><th>PEDIDO / CORTE</th><th>PREVISÃO DE SAÍDA</th><th>PRAZO OBRIGATÓRIO</th><th></th></tr></thead><tbody>${l.map(x => {
+      const novoDia = x.STATUS !== 'Enviado' && x.prev && x.prev !== diaAnt; if (novoDia) diaAnt = x.prev;
+      const doDia = novoDia ? l.filter(y => y.STATUS !== 'Enviado' && y.prev === x.prev) : null;
+      return (novoDia ? `<tr class="exp-dia"><td colspan="14">Saída prevista ${data(x.prev)} · ${doDia.length} escola(s) · ${doDia.reduce((a, y) => a + (y.alunos || 0), 0)} alunos</td></tr>` : '')
+        + `<tr class="${selExp.has(x.ID_EXPEDICAO) ? 'exp-sel' : ''}"><td><input type="checkbox" class="exp-sel-ck" data-ref="${esc(x.ID_EXPEDICAO)}" ${selExp.has(x.ID_EXPEDICAO) ? 'checked' : ''} aria-label="Selecionar ${esc(x.esc.NOME_ESCOLA)}"></td><td>${esc(x.esc.CODIGO_ELP || '—')}</td><td>${x.chave ? `<code>${esc(x.chave)}</code>` : '—'}</td><td><select class="exp-st-sel exp-st-${EXP_ST.indexOf(x.STATUS)}" data-ref="${esc(x.ID_EXPEDICAO)}" aria-label="Status de ${esc(x.esc.NOME_ESCOLA)}">${EXP_ST.map(s => `<option ${s === x.STATUS ? 'selected' : ''}>${s}</option>`).join('')}</select></td><td>${escolaBtn(x.esc)}</td><td>${esc(x.esc.UF || '—')}</td><td>${badge(x.formaCom || x.FORMA, x.FORMA === 'Site' ? 'orange' : 'teal')}</td><td>${acabBadge(x.acab)}</td><td><strong class="${x.grande ? 'exp-venc' : ''}">${x.alunos ? (x.alunosEst ? '~' : '') + x.alunos : '—'}</strong></td><td><input class="exp-pv" data-ref="${esc(x.ID_EXPEDICAO)}" value="${esc(x.PRE_VENDA || '')}" placeholder="nº" maxlength="60" aria-label="Pré-venda de ${esc(x.esc.NOME_ESCOLA)}"></td><td>${x.FORMA === 'Site' ? 'Corte ' + ddmm(x.DATA_CORTE) : 'Pedido ' + ddmm(x.DATA_PEDIDO)}</td><td><strong class="exp-prazo exp-${x.urg}">${esc(x.prazoTxt)}</strong>${x.pos ? `<small class="secondary-text">nº ${x.pos} na fila</small>` : ''}</td><td>${x.limite ? `<strong class="${x.alerta || x.urg === 'venc' ? 'exp-venc' : ''}">${data(x.limite)}</strong>` : '<span class="secondary-text">—</span>'}</td><td><button type="button" class="icon-button" data-action="exp-editar" data-ref="${esc(x.ID_EXPEDICAO)}" title="Editar pedido" aria-label="Editar pedido">✎</button></td></tr>`;
+    }).join('')}</tbody></table>${!l.length ? vazio('Nenhum pedido encontrado.') : ''}</section>`;
   } else {
-    const naFila = rs;
-    const col = (st, lista) => `<section class="kanban-column"><div class="kanban-heading"><span><i class="stage-dot"></i>${st}</span>${badge(lista.length, '')}</div>${lista.map(cardExp).join('')}${!lista.length ? vazio(st === 'Enviado' ? 'Os pedidos enviados<br>aparecem aqui.' : 'Nenhum pedido aqui.') : ''}</section>`;
-    const porPrazo = (a, b) => String(a.prev || '9').localeCompare(String(b.prev || '9')) || (a.FORMA === 'Site' ? -1 : 1) - (b.FORMA === 'Site' ? -1 : 1) || (a.pos || 0) - (b.pos || 0);
-    const env = naFila.filter(x => x.STATUS === 'Enviado').sort((a, b) => String(b.ENVIADO_EM).localeCompare(String(a.ENVIADO_EM)));
-    corpo = legenda
-      + `<div class="kanban exp-kanban">${col('Não iniciado', naFila.filter(x => x.STATUS === 'Não iniciado').sort(porPrazo))}${col('Em expedição', naFila.filter(x => x.STATUS === 'Em expedição').sort(porPrazo))}${col('Enviado', env)}</div>`;
+    const col = (st, lista) => `<section class="kanban-column"><div class="kanban-heading"><span><i class="stage-dot"></i>${st}</span><span>${badge(lista.length, '')} ${badge(lista.reduce((a, x) => a + (x.alunos || 0), 0) + ' alunos', '')}</span></div>${lista.map(cardExp).join('')}${!lista.length ? vazio(st === 'Enviado' ? 'Os pedidos enviados<br>aparecem aqui.' : 'Nenhum pedido aqui.') : ''}</section>`;
+    const porPrazo = (a, b) => String(a.prev || '9').localeCompare(String(b.prev || '9')) || (a.pos || 0) - (b.pos || 0);
+    const env = rs.filter(x => x.STATUS === 'Enviado').sort((a, b) => String(b.ENVIADO_EM).localeCompare(String(a.ENVIADO_EM)));
+    corpo = legenda + `<div class="kanban exp-kanban">${col('Não iniciado', rs.filter(x => x.STATUS === 'Não iniciado').sort(porPrazo))}${col('Em expedição', rs.filter(x => x.STATUS === 'Em expedição').sort(porPrazo))}${col('Enviado', env)}</div>`;
   }
-  return heading('DO PEDIDO À ESCOLA', 'Expedição', `Fila de expedição ${anoAlvoExp()} · hoje ${data(h)}`, btn('+ Adicionar pedido', 'exp-novo', 'orange')) + toolbar + (visaoExp === 'lista' ? legenda : '') + corpo;
+  return heading('DO PEDIDO À ESCOLA', 'Expedição', `Fila de expedição ${anoAlvoExp()} · hoje ${data(h)}`, btn('+ Adicionar pedido', 'exp-novo', 'orange')) + toolbar + corpo;
 }
+let listaExpAtual = [];
 let expSyncFeito = false;
 function expPrecisaSync() {
   const ano = anoAlvoExp(), ex = T('EXPEDICAO').filter(x => !x.EXCLUIDO_EM);
@@ -1122,7 +1177,7 @@ function cortesExp(todos) {
   }).sort((a, b) => a.ord.localeCompare(b.ord));
   return `<p class="visual-tip">Escolas com contrato vigente vendendo pelo site. Com a data de corte informada, a escola já entra na fila, na ordem de saída (corte + 7 dias úteis). A data de corte fica no contrato (ficha › Contrato).</p>`
     + (fora ? `<div class="notice">${fora} escola(s) já têm data de corte no contrato mas ainda não estão na fila. ${btn('Trazer para a fila', 'exp-sync', 'orange')}</div>` : '')
-    + `<section class="panel table-wrap"><table><thead><tr><th>ESCOLA</th><th>UF</th><th>CHAVE</th><th>DATA DE CORTE</th><th>SAIR ATÉ</th><th>SITUAÇÃO</th><th></th></tr></thead><tbody>${linhas.map(l => l.html).join('')}</tbody></table>${!linhas.length ? vazio('Nenhuma escola de site com contrato vigente.') : ''}</section>`;
+    + `<section class="panel table-wrap"><table><thead><tr><th>ESCOLA</th><th>UF</th><th>CHAVE</th><th>DATA DE CORTE</th><th>PRAZO (CORTE + 7 ÚTEIS)</th><th>SITUAÇÃO</th><th></th></tr></thead><tbody>${linhas.map(l => l.html).join('')}</tbody></table>${!linhas.length ? vazio('Nenhuma escola de site com contrato vigente.') : ''}</section>`;
 }
 /** Formulário "+ Adicionar pedido" (e edição). A escola é encontrada pelo código ELP, nome ou chave. */
 function formPedidoExp(x = {}) {
@@ -1137,34 +1192,35 @@ function formPedidoExp(x = {}) {
     + `<div id="exp-info" class="exp-info"></div>`
     + lista('Forma', 'FORMA', ['Boleto', 'Site'].map(f => `<option ${f === forma0 ? 'selected' : ''}>${f}</option>`).join(''), true)
     + linha(`<div data-exp-forma="Boleto">${campo('Data do pedido', 'DATA_PEDIDO', 'date', dia(x.DATA_PEDIDO) || (novo ? hoje() : ''))}</div><div data-exp-forma="Site">${campo('Data de corte do site', 'DATA_CORTE', 'date', dia(x.DATA_CORTE))}</div>`, campo('Nº da pré-venda <small class="secondary-text">(opcional)</small>', 'PRE_VENDA', 'text', x.PRE_VENDA || '', false, 'maxlength="60" placeholder="Ex.: 2050"'))
-    + `<div class="exp-prev"><span>Prazo de saída calculado</span><strong id="exp-prev">—</strong></div><p class="visual-tip" id="exp-regra"></p>`
+    + `<fieldset class="exp-qtd"><legend>Quantidade do pedido por faixa (alunos)</legend><div class="exp-qtd-grid">${FAIXAS_EXP.map((fx, i) => `<label>${fx}<input type="number" min="0" step="1" name="Q_${i}" value="${esc(qtdsExp(x)[fx] || '')}" inputmode="numeric"></label>`).join('')}</div><p class="exp-qtd-tot">Total: <strong id="exp-qtd-tot">0</strong> alunos <span id="exp-qtd-cap" class="secondary-text"></span></p></fieldset>`
+    + `<div class="exp-prev"><span>Previsão de saída pela fila</span><strong id="exp-prev">—</strong></div><p class="visual-tip" id="exp-regra"></p>`
     + texto('Observação para a expedição', 'OBSERVACAO', x.OBSERVACAO || '')
     + (novo ? '' : `<div class="inline-actions" style="margin-top:0">${btn('Excluir pedido', 'exp-excluir', 'danger', `type="button" data-ref="${esc(x.ID_EXPEDICAO)}"`)}</div>`),
     async v => {
       const e = novo ? acharEscola(v.ESCOLA_BUSCA) : e0;
       if (!e) throw new Error('Escola não encontrada. Digite o código ELP, o nome ou a chave e escolha na lista.');
-      const reg = { FORMA: v.FORMA, DATA_PEDIDO: v.DATA_PEDIDO || '', DATA_CORTE: v.DATA_CORTE || '', PRE_VENDA: v.PRE_VENDA || '', OBSERVACAO: v.OBSERVACAO || '' };
+      const qs = {}; FAIXAS_EXP.forEach((fx, i) => { const n = String(v['Q_' + i] || '').trim(); if (n !== '') qs[fx] = n; });
+      const reg = { QUANTIDADES: qs, FORMA: v.FORMA, DATA_PEDIDO: v.DATA_PEDIDO || '', DATA_CORTE: v.DATA_CORTE || '', PRE_VENDA: v.PRE_VENDA || '', OBSERVACAO: v.OBSERVACAO || '' };
       await gravar('salvarExpedicao', novo ? { ID_ESCOLA: e.ID_ESCOLA, ...reg } : { ID_EXPEDICAO: x.ID_EXPEDICAO, ...reg }, novo ? 'Pedido incluído na fila (Não iniciado).' : 'Pedido atualizado.');
     }, novo ? 'Adicionar à fila' : 'Salvar');
   const f = $('active-form');
+  formDialog.classList.add('largo'); formDialog.addEventListener('close', () => formDialog.classList.remove('largo'), { once: true });
   const atualiza = () => {
     const forma = f.FORMA.value;
     f.querySelectorAll('[data-exp-forma]').forEach(d => { d.hidden = d.dataset.expForma !== forma; });
     const e = novo ? acharEscola(f.ESCOLA_BUSCA.value) : e0, c = e && ctrDe(e.ID_ESCOLA);
     $('exp-info').innerHTML = e ? `<span>Chave: <b>${esc((c && c.CHAVE) || '—')}</b></span><span>UF: <b>${esc(e.UF || '—')}</b> · ${esc(regiaoDe(e.UF))}</span><span>Forma no contrato: <b>${esc((c && c.FORMA_COMERCIALIZACAO) || '—')}</b></span><span>1º pedido (contrato): <b>${c && c.DATA_PRIMEIRO_PEDIDO ? data(c.DATA_PRIMEIRO_PEDIDO) : '—'}</b></span>` : '';
     $('exp-info').hidden = !e;
-    let prev = '—', regra;
-    if (forma === 'Site') { prev = f.DATA_CORTE.value ? data(somarUteis(f.DATA_CORTE.value, 7)) : '—'; regra = 'Site: data de corte + 7 dias úteis (sem fins de semana e feriados nacionais).'; }
-    else {
-      const ped = pedidosExp(), dias = cfgNum('EXPEDICAO_DIAS_POR_PEDIDO', 3), par = cfgNum('EXPEDICAO_PEDIDOS_SIMULTANEOS', 1), dp = f.DATA_PEDIDO.value;
-      if (!novo && x.STATUS !== 'Não iniciado') { const p = ped.find(p => p.ID_EXPEDICAO === x.ID_EXPEDICAO); prev = p ? (p.STATUS === 'Enviado' ? p.prazoTxt : data(p.prev)) : '—'; }
-      else if (dp) {
-        const bol = ped.filter(p => p.FORMA !== 'Site' && p.STATUS !== 'Enviado' && p.ID_EXPEDICAO !== x.ID_EXPEDICAO);
-        const em = bol.filter(p => p.STATUS === 'Em expedição').length, antes = bol.filter(p => p.STATUS === 'Não iniciado' && dia(p.DATA_PEDIDO) <= dp).length;
-        prev = data(somarUteis(baseFila(), dias * (Math.floor((antes + em) / par) + 1))) + ` · nº ${antes + 1} na fila`; const lim = limiteExp({ FORMA: 'Boleto', DATA_PEDIDO: dp }); if (lim) prev += ` · obrigatório até ${ddmm(lim)}`;
-      }
-      regra = `Boleto: ordem pela data do pedido — ${dias} dia(s) útil(eis) por pedido, ${par} por vez, envios a partir de ${data(inicioExp())}. Pedido até 30/11 tem que sair até 05/01.`;
+    const cont = e ? contratadosPorFaixa(e.ID_ESCOLA) : {}; let tot = 0;
+    FAIXAS_EXP.forEach((fx, i) => { const inp = f['Q_' + i]; inp.placeholder = cont[fx] ? 'contrato: ' + cont[fx] : ''; tot += Number(inp.value) || 0; });
+    $('exp-qtd-tot').textContent = tot; $('exp-qtd-cap').textContent = tot ? (tot > limiteAlunos() ? `· acima de ${limiteAlunos()}: ${cfgNum('EXPEDICAO_ESCOLAS_DIA_ACIMA_LIMITE', 3)} escolas/dia` : `· até ${limiteAlunos()}: ${cfgNum('EXPEDICAO_ESCOLAS_DIA_ATE_LIMITE', 7)} escolas/dia`) : '· sem quantidades, usa os alunos do contrato';
+    let prev = '—';
+    if (e && (forma === 'Boleto' ? f.DATA_PEDIDO.value : f.DATA_CORTE.value)) {
+      const vir = { ...x, ID_EXPEDICAO: x.ID_EXPEDICAO || 'EXP-NOVO', ID_ESCOLA: e.ID_ESCOLA, ID_CONTRATO: x.ID_CONTRATO || (c && c.ID_CONTRATO) || '', FORMA: forma, DATA_PEDIDO: forma === 'Boleto' ? f.DATA_PEDIDO.value : '', DATA_CORTE: forma === 'Site' ? f.DATA_CORTE.value : '', STATUS: x.STATUS || 'Não iniciado', ENTROU_EM: x.ENTROU_EM || '9999', TOTAL_ALUNOS: tot || '' };
+      const p = pedidosExp(vir).find(y => y.ID_EXPEDICAO === vir.ID_EXPEDICAO);
+      if (p) prev = p.STATUS === 'Enviado' ? p.prazoTxt : (p.prev ? data(p.prev) : '—') + (p.pos ? ` · nº ${p.pos} na fila` : '') + (p.limite ? ` · obrigatório até ${ddmm(p.limite)}` : '');
     }
+    const regra = `Ordem pela data do ${forma === 'Site' ? 'corte (site só sai depois do corte)' : 'pedido'} · envios a partir de ${data(inicioExp())} · ${cfgNum('EXPEDICAO_ESCOLAS_DIA_ATE_LIMITE', 7)} escolas/dia até ${limiteAlunos()} alunos, ${cfgNum('EXPEDICAO_ESCOLAS_DIA_ACIMA_LIMITE', 3)}/dia acima. ${forma === 'Site' ? 'Prazo obrigatório: corte + 7 dias úteis.' : 'Pedido até 30/11 tem que sair até 05/01.'}`;
     $('exp-prev').textContent = prev; $('exp-regra').textContent = regra;
   };
   const adiar = () => setTimeout(atualiza, 0);
@@ -2524,7 +2580,7 @@ function exportarCsv() {
 /* ---------- Configurações (somente gestor) ---------- */
 let cfgAba = 'parametros';
 const NOMES_LISTAS = { ETAPA_PROSPECCAO: 'Etapas do funil de prospecção', STATUS_POS_COMERCIAL: 'Status pós-comercial', RESULTADO_PEDAGOGICA: 'Resultado da apresentação pedagógica', NIVEL_INTERESSE: 'Nível de interesse', CANAL: 'Canais de contato', DESFECHO_REUNIAO: 'Desfecho de reunião', TIPO_REUNIAO: 'Tipos de reunião e atendimento', AREA_DEMANDA: 'Áreas (tarefas entre setores)', RESULTADO_ACOMPANHAMENTO: 'Resultado do acompanhamento mensal', SEGMENTO: 'Segmentos', MOTIVO_PERDA: 'Motivos de não avanço' };
-const NOMES_PARAM = { EXPEDICAO_DIAS_POR_PEDIDO: 'Expedição: dias úteis por pedido (boleto)', EXPEDICAO_PEDIDOS_SIMULTANEOS: 'Expedição: pedidos preparados ao mesmo tempo', EXPEDICAO_CARNAVAL_FERIADO: 'Expedição: Carnaval conta como feriado (Sim/Não)', EXPEDICAO_INICIO: 'Expedição: primeiro dia de envio (dd/mm/aaaa)', INTERVALO_TENTATIVAS_PRE_DIAS: 'Dias entre uma tentativa e a próxima', MAX_TENTATIVAS_PRE: 'Máximo de tentativas de contato', MAX_TENTATIVAS_POS: 'Máximo de tentativas no pós-comercial', FOLLOWUP_AMOSTRA_DIAS: 'Retorno após envio de amostra (dias)', FOLLOWUP_DEGUSTACAO_DIAS: 'Retorno após degustação (dias)', DURACAO_PADRAO_CONTRATO_ANOS: 'Duração padrão do contrato (anos)', JANELA_RESCISAO_INICIO: 'Início da janela de rescisão', JANELA_RESCISAO_FIM: 'Fim da janela de rescisão', MULTA_RESCISAO_FORA_JANELA: 'Multa por rescisão fora da janela', SETOR_POS_VENDA: 'Setor que recebe o onboarding' };
+const NOMES_PARAM = { EXPEDICAO_DIAS_POR_PEDIDO: 'Expedição: dias úteis por pedido (boleto)', EXPEDICAO_PEDIDOS_SIMULTANEOS: 'Expedição: pedidos preparados ao mesmo tempo', EXPEDICAO_CARNAVAL_FERIADO: 'Expedição: Carnaval conta como feriado (Sim/Não)', EXPEDICAO_INICIO: 'Expedição: primeiro dia de envio (dd/mm/aaaa)', EXPEDICAO_LIMITE_ALUNOS: 'Expedição: limite de alunos da escola pequena (padrão 150)', EXPEDICAO_ESCOLAS_DIA_ATE_LIMITE: 'Expedição: escolas por dia até o limite de alunos (padrão 7)', EXPEDICAO_ESCOLAS_DIA_ACIMA_LIMITE: 'Expedição: escolas por dia acima do limite (padrão 3)', INTERVALO_TENTATIVAS_PRE_DIAS: 'Dias entre uma tentativa e a próxima', MAX_TENTATIVAS_PRE: 'Máximo de tentativas de contato', MAX_TENTATIVAS_POS: 'Máximo de tentativas no pós-comercial', FOLLOWUP_AMOSTRA_DIAS: 'Retorno após envio de amostra (dias)', FOLLOWUP_DEGUSTACAO_DIAS: 'Retorno após degustação (dias)', DURACAO_PADRAO_CONTRATO_ANOS: 'Duração padrão do contrato (anos)', JANELA_RESCISAO_INICIO: 'Início da janela de rescisão', JANELA_RESCISAO_FIM: 'Fim da janela de rescisão', MULTA_RESCISAO_FORA_JANELA: 'Multa por rescisão fora da janela', SETOR_POS_VENDA: 'Setor que recebe o onboarding' };
 const PARAM_NUM = ['MAX_TENTATIVAS_PRE', 'MAX_TENTATIVAS_POS', 'INTERVALO_TENTATIVAS_PRE_DIAS', 'FOLLOWUP_AMOSTRA_DIAS', 'FOLLOWUP_DEGUSTACAO_DIAS', 'DURACAO_PADRAO_CONTRATO_ANOS'];
 const SISTEMA_LISTAS = { STATUS_POS_COMERCIAL: ['Ganho', 'Perdido'], RESULTADO_ACOMPANHAMENTO: ['Não interagiu'] };
 async function configurar(d, msg) {
@@ -3191,6 +3247,8 @@ addEventListener('click', async e => {
       case 'detail-tab': detailTab = Number(b.dataset.tab); renderDetail(true); $('tab-' + detailTab).focus(); break;
       case 'exp-visao': visaoExp = ref; render(); break; // v1.49
       case 'exp-novo': formPedidoExp(); break;
+      case 'exp-sel-limpar': selExp.clear(); render(); break; // v1.51
+      case 'exp-lote': { const ids = [...selExp].filter(id => T('EXPEDICAO').some(x => x.ID_EXPEDICAO === id && !x.EXCLUIDO_EM && x.STATUS !== b.dataset.st)); if (!ids.length) { toast('Os selecionados já estão nesse status.'); break; } await gravar('statusExpedicaoLote', { ids, STATUS: b.dataset.st }, `${ids.length} pedido(s): ${b.dataset.st}.`); selExp.clear(); render(); break; }
       case 'exp-editar': { const x = T('EXPEDICAO').find(p => p.ID_EXPEDICAO === ref); if (x) formPedidoExp(x); break; }
       case 'exp-status': b.disabled = true; try { await gravar('statusExpedicao', { ID_EXPEDICAO: ref, STATUS: b.dataset.st }, b.dataset.st === 'Enviado' ? 'Pedido marcado como enviado.' : 'Pedido em expedição.'); } finally { b.disabled = false; } break;
       case 'exp-excluir': if (confirmar(b, 'Excluir?')) { await gravar('excluirExpedicao', { ID_EXPEDICAO: ref }, 'Pedido excluído da fila.'); if (formDialog.open) formDialog.close(); } break;
@@ -3355,6 +3413,9 @@ addEventListener('change', async e => {
   if (el.id === 'etapa-ped-filter') { etapaPedFiltro = el.value; render(); }
   // v1.42: acompanhamento pedagógico por etapas
   if (el.id === 'exp-forma-filter') { formaExp = el.value; render(); } // v1.49
+  if (el.id === 'exp-acab-filter') { acabExp = el.value; render(); } // v1.51
+  if (el.classList && el.classList.contains('exp-sel-ck')) { if (el.checked) selExp.add(el.dataset.ref); else selExp.delete(el.dataset.ref); render(); }
+  if (el.id === 'exp-sel-todas') { listaExpAtual.forEach(x => el.checked ? selExp.add(x.ID_EXPEDICAO) : selExp.delete(x.ID_EXPEDICAO)); render(); }
   if (el.classList && el.classList.contains('exp-st-sel')) { el.disabled = true; try { await gravar('statusExpedicao', { ID_EXPEDICAO: el.dataset.ref, STATUS: el.value }, 'Status atualizado.'); } catch (err) { toast(err.message, true); render(); } }
   if (el.classList && el.classList.contains('exp-pv')) { try { await gravar('salvarExpedicao', { ID_EXPEDICAO: el.dataset.ref, PRE_VENDA: el.value.trim() }, 'Pré-venda salva.'); } catch (err) { toast(err.message, true); render(); } }
   if (el.id === 'valid-filter') { validFiltro = el.value; render(); }
