@@ -21,7 +21,7 @@ h1,h2,h3{font-family:Manrope,Arial,sans-serif;margin:0}button,input,select,texta
 .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.pill{background:var(--soft);color:var(--teal-dark);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:600}
 .pill.orange{background:#fff0e3;color:#b86e30}
 h2{font-size:17px;margin-bottom:14px}.passo{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--teal);color:#fff;font-size:12px;margin-right:8px;vertical-align:1px}
-.tipos{display:flex;flex-wrap:wrap;gap:8px}.tipo{border:1.5px solid #cfe3dd;background:#fff;color:var(--teal-dark);border-radius:10px;padding:10px 14px;font-weight:600}
+.tipos{display:flex;flex-wrap:wrap;gap:8px}.tipo-dur{display:block;font-weight:400;font-size:12px;opacity:.75;margin-top:2px}.tipo{border:1.5px solid #cfe3dd;background:#fff;color:var(--teal-dark);border-radius:10px;padding:10px 14px;font-weight:600}
 .tipo[aria-pressed=true]{background:var(--teal-dark);border-color:var(--teal-dark);color:#fff}
 .dias{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;scrollbar-width:thin}
 .dia{flex:0 0 auto;min-width:68px;background:#f3f4ee;color:#4f5f58;border:0;border-radius:12px;padding:8px 10px;text-align:center;font-weight:600;font-size:12px;line-height:1.3}
@@ -69,21 +69,27 @@ footer{text-align:center;color:#8d968e;font-size:12px;margin-top:20px}
   function rotulo(iso) { var p = partes(iso); return p.sem + ', ' + p.dia + ' de ' + p.mes + ' às ' + iso.slice(11, 16); }
   function iniciais(n) { return String(n || '').split(' ').filter(Boolean).slice(0, 2).map(function (x) { return x[0]; }).join('').toUpperCase(); }
 
+  function durDoTipo(t) { var p = st.pagina, i = p.tipos.indexOf(t); return (p.duracoes && i >= 0 ? p.duracoes[i] : p.duracao) || 60; } // v1.52
+  function durTxt(m) { return m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '') : m + ' min'; }
   function erroGeral(msg) { app.innerHTML = '<div class="card vazio">' + esc(msg) + '</div>'; }
   function carregarHorarios() {
     var box = document.getElementById('slots'); if (box) box.innerHTML = '<p class="carregando">Buscando horários livres…</p>';
-    return api('publicoHorarios').then(function (r) { st.livres = r.livres; if (st.inicio && st.livres.indexOf(st.inicio) < 0) st.inicio = ''; desenharSlots(); })
+    if (!st.tipo) { if (box) box.innerHTML = '<p class="vazio">Escolha primeiro o tipo de reunião para ver os horários livres.</p>'; return Promise.resolve(); }
+    var tipoPedido = st.tipo;
+    return api('publicoHorarios', { TIPO: st.tipo }).then(function (r) { if (tipoPedido !== st.tipo) return; st.livres = r.livres; st.carregado = true; if (st.inicio && st.livres.indexOf(st.inicio) < 0) st.inicio = ''; desenharSlots(); })
       .catch(function (e) { if (box) box.innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
   }
   function desenharSlots() {
     var box = document.getElementById('slots'); if (!box) return;
+    if (!st.tipo) { box.innerHTML = '<p class="vazio">Escolha primeiro o tipo de reunião para ver os horários livres.</p>'; atualizarBotao(); return; }
+    if (!st.carregado) { box.innerHTML = '<p class="carregando">Buscando horários livres…</p>'; return; }
     var porDia = {}; st.livres.forEach(function (h) { (porDia[h.slice(0, 10)] = porDia[h.slice(0, 10)] || []).push(h); });
     var dias = Object.keys(porDia);
     if (!dias.length) { box.innerHTML = '<p class="vazio">Não há horários livres no momento. Tente novamente mais tarde.</p>'; atualizarBotao(); return; }
     if (!porDia[st.dia]) st.dia = st.inicio ? st.inicio.slice(0, 10) : dias[0];
     box.innerHTML = '<div class="dias" role="group" aria-label="Dia">' + dias.map(function (d) { var p = partes(d + 'T00:00'); return '<button type="button" class="dia" data-dia="' + d + '" aria-pressed="' + (d === st.dia) + '">' + p.sem + '<b>' + p.dia + '</b>' + p.mes + '</button>'; }).join('') + '</div>'
       + '<div class="horas" role="group" aria-label="Horário">' + porDia[st.dia].map(function (h) { return '<button type="button" class="hora" data-hora="' + h + '" aria-pressed="' + (h === st.inicio) + '">' + h.slice(11, 16) + '</button>'; }).join('') + '</div>'
-      + '<p class="escolhido">' + (st.inicio ? '✓ <strong>' + esc(rotulo(st.inicio)) + '</strong> · ' + st.pagina.duracao + ' min' : 'Escolha o dia e o horário.') + '</p>';
+      + '<p class="escolhido">' + (st.inicio ? '✓ <strong>' + esc(rotulo(st.inicio)) + '</strong> · ' + durTxt(durDoTipo(st.tipo)) : 'Escolha o dia e o horário. Duração: ' + durTxt(durDoTipo(st.tipo)) + '.') + '</p>';
     atualizarBotao();
   }
   function atualizarBotao() { var b = document.getElementById('enviar'); if (b) b.disabled = !st.inicio || !st.tipo || st.enviando; }
@@ -91,8 +97,8 @@ footer{text-align:center;color:#8d968e;font-size:12px;margin-top:20px}
     var p = st.pagina;
     app.innerHTML = '<section class="card"><div class="perfil"><div class="avatar">' + esc(iniciais(p.nome)) + '</div><div><h1>' + esc(p.nome) + '</h1><p>' + esc([p.cargo, 'Alicerces do Ensino'].filter(Boolean).join(' · ')) + '</p></div></div>'
       + (p.apresentacao ? '<p class="apres">' + esc(p.apresentacao) + '</p>' : '')
-      + '<div class="meta"><span class="pill">🎥 Online pelo Google Meet</span><span class="pill">⏱ ' + p.duracao + ' minutos</span><span class="pill orange">📩 Convite por e-mail</span></div></section>'
-      + (p.tipos.length > 1 ? '<section class="card"><h2><span class="passo">1</span>Sobre o que vamos conversar?</h2><div class="tipos" role="group">' + p.tipos.map(function (t) { return '<button type="button" class="tipo" data-tipo="' + esc(t) + '" aria-pressed="' + (t === st.tipo) + '">' + esc(t) + '</button>'; }).join('') + '</div></section>' : '')
+      + '<div class="meta"><span class="pill">🎥 Online pelo Google Meet</span><span class="pill" id="pill-dur">⏱ ' + (st.tipo ? durTxt(durDoTipo(st.tipo)) : 'duração conforme o tipo') + '</span><span class="pill orange">📩 Convite por e-mail</span></div></section>'
+      + (p.tipos.length > 1 ? '<section class="card"><h2><span class="passo">1</span>Sobre o que vamos conversar?</h2><div class="tipos" role="group">' + p.tipos.map(function (t) { return '<button type="button" class="tipo" data-tipo="' + esc(t) + '" aria-pressed="' + (t === st.tipo) + '">' + esc(t) + '<small class="tipo-dur">' + durTxt(durDoTipo(t)) + '</small></button>'; }).join('') + '</div></section>' : '')
       + '<section class="card"><h2><span class="passo">' + (p.tipos.length > 1 ? 2 : 1) + '</span>Escolha o dia e o horário</h2><div id="slots"><p class="carregando">Buscando horários livres…</p></div></section>'
       + '<form class="card" id="form" novalidate><h2><span class="passo">' + (p.tipos.length > 1 ? 3 : 2) + '</span>Seus dados</h2><div class="grade">'
       + '<label class="campo">Seu nome *<input name="NOME" required autocomplete="name" maxlength="120"></label>'
@@ -105,11 +111,16 @@ footer{text-align:center;color:#8d968e;font-size:12px;margin-top:20px}
       + '<label class="campo full">Quer adiantar algum assunto? <small>(opcional)</small><textarea name="OBSERVACOES" maxlength="1000"></textarea></label>'
       + '<div class="armadilha" aria-hidden="true"><label>Site<input name="site" tabindex="-1" autocomplete="off"></label></div>'
       + '</div><div id="erro" class="erro" role="alert" hidden></div><button class="enviar" id="enviar" type="submit" disabled>Confirmar agendamento</button></form>';
-    desenharSlots(); if (!st.livres.length) carregarHorarios();
+    desenharSlots(); if (st.tipo && !st.carregado) carregarHorarios();
   }
   app.addEventListener('click', function (ev) {
     var b = ev.target.closest('button'); if (!b) return;
-    if (b.dataset.tipo) { st.tipo = b.dataset.tipo; app.querySelectorAll('.tipo').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); atualizarBotao(); }
+    if (b.dataset.tipo) { // v1.52: cada tipo tem sua duração → os horários livres mudam
+      var mudou = st.tipo !== b.dataset.tipo; st.tipo = b.dataset.tipo; app.querySelectorAll('.tipo').forEach(function (x) { x.setAttribute('aria-pressed', x === b); });
+      var pill = document.getElementById('pill-dur'); if (pill) pill.textContent = '⏱ ' + durTxt(durDoTipo(st.tipo));
+      if (mudou) { st.inicio = ''; st.dia = ''; st.livres = []; st.carregado = false; desenharSlots(); carregarHorarios(); }
+      atualizarBotao();
+    }
     if (b.dataset.dia) { st.dia = b.dataset.dia; desenharSlots(); }
     if (b.dataset.hora) { st.inicio = b.dataset.hora; desenharSlots(); }
   });
@@ -121,7 +132,7 @@ footer{text-align:center;color:#8d968e;font-size:12px;margin-top:20px}
     dados.TIPO = st.tipo; dados.INICIO = st.inicio;
     st.enviando = true; b.disabled = true; b.textContent = 'Agendando…'; erro.hidden = true;
     api('publicoAgendar', dados).then(function (r) {
-      app.innerHTML = '<section class="card ok"><div class="check">✓</div><h1>Reunião agendada!</h1><p><strong>' + esc(rotulo(r.inicio)) + '</strong> (horário de Brasília) · ' + r.duracao + ' min</p><p>' + esc(r.tipo) + ' com ' + esc(r.consultor) + '</p>'
+      app.innerHTML = '<section class="card ok"><div class="check">✓</div><h1>Reunião agendada!</h1><p><strong>' + esc(rotulo(r.inicio)) + '</strong> (horário de Brasília) · ' + durTxt(r.duracao) + '</p><p>' + esc(r.tipo) + ' com ' + esc(r.consultor) + '</p>'
         + '<p>O convite com o link do Google Meet foi enviado para <strong>' + esc(r.email) + '</strong>. Se não aparecer na caixa de entrada, confira o spam.</p>'
         + (r.link ? '<p><a href="' + esc(r.link) + '" target="_blank" rel="noopener">Link da reunião (Meet)</a></p>' : '') + '<p style="margin-top:16px;color:#8d968e;font-size:13px">Precisa mudar o horário? Responda o convite ou fale com ' + esc(String(r.consultor).split(' ')[0]) + '.</p></section>';
       window.scrollTo(0, 0);
