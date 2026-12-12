@@ -394,6 +394,7 @@ footer{padding:8px 24px 12px}
 .form-row.three{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:760px){.form-row.three{grid-template-columns:1fr}}
 .anexo-row{grid-template-columns:2fr 1fr}.anexos{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;margin:4px 0}.reu-ata{white-space:pre-line;background:#f6f1e9;border-radius:8px;padding:8px 10px;font-size:12px}
 .pausa-atalhos{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}.pausa-atalhos .chip{border:1px solid var(--teal);background:#fff;color:var(--teal-dark);border-radius:16px;padding:5px 12px;font-size:12px;cursor:pointer}
+.ped-nota{display:block;width:100%;margin:4px 0 8px 24px;max-width:calc(100% - 24px);padding:6px 8px;border:1px solid var(--border);border-radius:6px;font:inherit;font-size:12px;background:#fffefb;resize:vertical}.ped-nota-txt{margin:2px 0 6px 24px;font-size:12px;color:var(--ink);white-space:pre-line;background:#f6f1e9;border-radius:6px;padding:4px 8px}
 </style>
   <script>
     /* ===== ENDEREÇO DA API (link /exec do Apps Script) ===== */
@@ -426,7 +427,7 @@ footer{padding:8px 24px 12px}
   <div class="shell">
     <header class="topbar"><button class="icon-button menu-button" id="menu-toggle" aria-label="Abrir menu">☰</button><span id="breadcrumb">Visão geral</span><div class="top-actions"><label class="global-search"><span aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Buscar escola ou código ELP…" aria-label="Buscar escola em todo o CRM"></label><button type="button" class="sino" id="sino" data-action="sino" aria-label="E-mails novos">🔔</button><button class="sync" data-action="refresh" id="sync-status" title="Atualizar dados da planilha" style="background:none">Tudo salvo</button><span class="date-label" id="date-label"></span><span class="avatar small" id="top-avatar"></span></div></header>
     <main id="main" tabindex="-1"></main>
-    <footer>ALICERCES · CRM <span>Versão da tela 1.54 · 12/12/2026</span></footer>
+    <footer>ALICERCES · CRM <span>Versão da tela 1.55 · 12/12/2026</span></footer>
   </div>
   <dialog id="detail-dialog" class="detail-dialog" aria-labelledby="detail-title"><div id="detail-content"></div></dialog>
   <dialog id="form-dialog" class="form-dialog" aria-labelledby="form-title"><div id="form-content"></div></dialog>
@@ -1468,19 +1469,19 @@ function pedProgAno(e, ano, comp) {
   return { f, t, pct: t ? f / t * 100 : 0 };
 }
 async function pedSalvar(dados, msg) { return gravar('salvarPed', dados, msg); }
-function pedCkHtml(e, et, ano, comp, compacto) {
-  const c = pedChecks(e.ID_ESCOLA, et, ano, comp);
+function pedCkHtml(e, et, ano, comp, compacto, modo) { // v1.55: modo 'form' = campo de anotação embaixo de cada atividade; senão mostra a anotação salva
+  const c = pedChecks(e.ID_ESCOLA, et, ano, comp), nt = et.notas ? pedCampos(e.ID_ESCOLA, et, ano, comp) : {};
   return `<ul class="ped-cks ${compacto ? 'mini' : ''}">${et.checks.map(([k, rot]) => { const m = c[k], pode = !m || m.por === eu().id || eu().gestor;
-    return `<li><label class="check-field ${m ? 'feito' : ''}"><input type="checkbox" class="ped-ck" data-esc="${esc(e.ID_ESCOLA)}" data-et="${et.etapa}" data-ano="${esc(ano)}" data-comp="${esc(comp || '')}" data-k="${k}" ${m ? 'checked' : ''} ${pode ? '' : 'disabled title="Só quem marcou (ou um gestor) pode desmarcar"'}> ${esc(rot)}</label>${m && !compacto ? `<small class="secondary-text"> · ${dataHora(m.em)} · ${esc(nomeUsuario(m.por))}</small>` : ''}</li>`; }).join('')}</ul>`;
+    return `<li><label class="check-field ${m ? 'feito' : ''}"><input type="checkbox" class="ped-ck" data-esc="${esc(e.ID_ESCOLA)}" data-et="${et.etapa}" data-ano="${esc(ano)}" data-comp="${esc(comp || '')}" data-k="${k}" ${m ? 'checked' : ''} ${pode ? '' : 'disabled title="Só quem marcou (ou um gestor) pode desmarcar"'}> ${esc(rot)}</label>${m && !compacto ? `<small class="secondary-text"> · ${dataHora(m.em)} · ${esc(nomeUsuario(m.por))}</small>` : ''}${et.notas && modo === 'form' ? `<textarea class="ped-nota" name="N_${k}" rows="2" maxlength="3000" placeholder="Anotação (opcional)" aria-label="Anotação de ${esc(rot)}">${esc(nt['NOTA_' + k] || '')}</textarea>` : et.notas && !compacto && nt['NOTA_' + k] ? `<p class="ped-nota-txt">📝 ${esc(nt['NOTA_' + k])}</p>` : ''}</li>`; }).join('')}</ul>`;
 }
 function formPedRegistro(idE, etK, ano, comp) {
-  const e = escola(idE), et = pedEt(etK); if (!e || !et || !et.campos.length) return;
+  const e = escola(idE), et = pedEt(etK); if (!e || !et || !(et.campos.length || et.notas)) return;
   const v = pedCampos(idE, et, ano, comp);
   showForm(`${et.n} · ${esc(et.titulo)}`, `<p class="subtitle">${esc(e.NOME_ESCOLA)}${et.mensal ? ' · ' + mesTxt(comp) : et.base === 'prospeccao' ? '' : ' · ano letivo ' + esc(ano)}</p>`
-    + pedCkHtml(e, et, ano, comp)
+    + pedCkHtml(e, et, ano, comp, false, 'form')
     + et.campos.map(([k, rot]) => k === 'DATA' ? campo(rot, 'C_' + k, 'date', v[k] || '') : k === 'HORARIO' ? campo(rot, 'C_' + k, 'time', v[k] || '') : k === 'RESPONSAVEL' ? campo(rot, 'C_' + k, 'text', v[k] || '') : texto(rot, 'C_' + k, v[k] || '')).join('')
     + `<p class="visual-tip">As caixinhas gravam na hora. Os textos ficam guardados por escola${et.mensal ? ' e mês (os meses anteriores continuam guardados)' : ' e ano letivo'}.</p>`,
-    async f => { const campos = {}; et.campos.forEach(([k]) => { campos[k] = f['C_' + k] || ''; }); await pedSalvar({ ID_ESCOLA: idE, ETAPA: etK, ANO_LETIVO: ano, COMPETENCIA: comp, campos }, 'Registro salvo.'); return true; }, 'Salvar registro');
+    async f => { const campos = {}; et.campos.forEach(([k]) => { campos[k] = f['C_' + k] || ''; }); if (et.notas) et.checks.forEach(([k]) => { campos['NOTA_' + k] = f['N_' + k] || ''; }); await pedSalvar({ ID_ESCOLA: idE, ETAPA: etK, ANO_LETIVO: ano, COMPETENCIA: comp, campos }, 'Registro salvo.'); return true; }, 'Salvar registro');
 }
 const pedTemTexto = (idE, et, ano, comp) => Object.keys(pedCampos(idE, et, ano, comp)).length > 0;
 const optsAnosPed = sel => { const a = anoLetivoSugerido(); return [a - 2, a - 1, a, a + 1].map(x => `<option ${x === sel ? 'selected' : ''}>${x}</option>`).join(''); };
@@ -1490,7 +1491,7 @@ function kanbanPed(listaCli) {
   const ano = pedAnoAtual(), comp = pedMesAtual(), ids = new Set(listaCli.map(e => e.ID_ESCOLA)), q = norm(query);
   const prosp = [...new Map(leads().map(o => [o.ID_ESCOLA, escola(o.ID_ESCOLA)])).values()].filter(e => e && e.STATUS_GERAL !== 'Cliente' && naRegiao(e) && (!q || norm([e.NOME_ESCOLA, e.CIDADE, e.CODIGO_ELP].join(' ')).includes(q)));
   const cartao = (e, et) => { const p = pedProg(e.ID_ESCOLA, et, ano, comp), n = alunosAno(e, ano);
-    return `<article class="lead-card proc-card ped-card"><h3>${escolaBtn(e)} ${cartinha(e.ID_ESCOLA)}</h3><p class="location">${e.CODIGO_ELP ? 'ELP ' + esc(e.CODIGO_ELP) + ' · ' : ''}${esc(e.CIDADE || '')}${e.UF ? '/' + esc(e.UF) : ''}${/200/.test(et.base) ? ' · ' + n + ' alunos' : ''}</p>${pedCkHtml(e, et, ano, comp, true)}<div class="ped-card-pe"><small class="secondary-text">${p.f}/${p.t}${pedTemTexto(e.ID_ESCOLA, et, ano, comp) ? ' · 📝 com registro' : ''}</small>${et.campos.length ? btn('Registrar', 'ped-reg', 'text', `data-id="${esc(e.ID_ESCOLA)}" data-et="${et.etapa}" data-ano="${ano}" data-comp="${et.mensal ? comp : ''}"`) : btn('Abrir →', 'open-school-tab', 'text', `data-id="${esc(e.ID_ESCOLA)}" data-tab="6"`)}</div></article>`; };
+    return `<article class="lead-card proc-card ped-card"><h3>${escolaBtn(e)} ${cartinha(e.ID_ESCOLA)}</h3><p class="location">${e.CODIGO_ELP ? 'ELP ' + esc(e.CODIGO_ELP) + ' · ' : ''}${esc(e.CIDADE || '')}${e.UF ? '/' + esc(e.UF) : ''}${/200/.test(et.base) ? ' · ' + n + ' alunos' : ''}</p>${pedCkHtml(e, et, ano, comp, true)}<div class="ped-card-pe"><small class="secondary-text">${p.f}/${p.t}${pedTemTexto(e.ID_ESCOLA, et, ano, comp) ? ' · 📝 com registro' : ''}</small>${et.campos.length || et.notas ? btn('Registrar', 'ped-reg', 'text', `data-id="${esc(e.ID_ESCOLA)}" data-et="${et.etapa}" data-ano="${ano}" data-comp="${et.mensal ? comp : ''}"`) : btn('Abrir →', 'open-school-tab', 'text', `data-id="${esc(e.ID_ESCOLA)}" data-tab="6"`)}</div></article>`; };
   const colunas = PED_FLUXO().map(et => {
     const base = (et.base === 'prospeccao' ? prosp : listaCli).filter(e => pedAplica(et, e, ano));
     const fl = pedFiltro[et.etapa] || {}, it = fl.item && et.checks.find(k => k[0] === fl.item);
@@ -1519,7 +1520,7 @@ function pedFichaHtml(e) {
     const anteriores = et.mensal ? T('PED_ACOMPANHAMENTO').filter(r => r.ID_ESCOLA === e.ID_ESCOLA && r.ETAPA === et.etapa && String(r.ANO_LETIVO) === String(ano) && r.COMPETENCIA !== comp).sort((a, b) => String(b.COMPETENCIA).localeCompare(a.COMPETENCIA)) : [];
     return `<section class="info-box ped-box ${aplica ? '' : 'nao-aplica'}"><h3>${et.n} · ${esc(et.titulo)} <small class="secondary-text">${et.mensal ? mesTxt(comp) + ' · ' : ''}${p.f}/${p.t}</small></h3>`
       + (aplica ? pedCkHtml(e, et, ano, comp) : `<p class="visual-tip">${et.base === 'mais200' || et.base === 'menos200' ? (n === 200 ? '200 alunos — regra a definir.' : n ? `Não se aplica (${n} alunos em ${ano}).` : `Sem kits de ${ano} cadastrados — revise o cadastro.`) : 'Pedagógico ainda não liberado (contratação em andamento).'}</p>`)
-      + (et.campos.length && aplica ? `<div class="ped-campos">${et.campos.filter(([k]) => v[k]).map(([k, rot]) => `<p><strong>${esc(rot)}:</strong> ${k === 'DATA' ? data(v[k]) : esc(v[k])}</p>`).join('') || '<p class="secondary-text">Nenhum registro ainda.</p>'}${btn('✎ Registrar', 'ped-reg', 'text', `data-id="${esc(e.ID_ESCOLA)}" data-et="${et.etapa}" data-ano="${ano}" data-comp="${et.mensal ? comp : ''}"`)}</div>` : '')
+      + ((et.campos.length || et.notas) && aplica ? `<div class="ped-campos">${et.campos.filter(([k]) => v[k]).map(([k, rot]) => `<p><strong>${esc(rot)}:</strong> ${k === 'DATA' ? data(v[k]) : esc(v[k])}</p>`).join('') || (et.campos.length ? '<p class="secondary-text">Nenhum registro ainda.</p>' : '')}${btn('✎ Registrar', 'ped-reg', 'text', `data-id="${esc(e.ID_ESCOLA)}" data-et="${et.etapa}" data-ano="${ano}" data-comp="${et.mensal ? comp : ''}"`)}</div>` : '')
       + (anteriores.length ? `<details class="ped-ant"><summary>Meses anteriores (${anteriores.length})</summary>${anteriores.map(r => { const c = pj(r.CHECKS), t = pj(r.CAMPOS); return `<p><strong>${mesTxt(r.COMPETENCIA)}</strong> · ${et.checks.filter(k => c[k[0]]).map(k => '✓ ' + esc(k[1])).join(' · ') || 'nenhuma atividade marcada'}${Object.keys(t).length ? '<br>' + et.campos.filter(([k]) => t[k]).map(([k, rot]) => `<em>${esc(rot)}:</em> ${esc(t[k])}`).join('<br>') : ''}</p>`; }).join('')}</details>` : '')
       + `</section>`;
   };
