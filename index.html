@@ -391,6 +391,7 @@ footer{padding:8px 24px 12px}
 .exp-kanban{grid-template-columns:repeat(3,minmax(250px,1fr))}.exp-card .card-head{margin-bottom:8px}.exp-tags{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px}.exp-prazo{font-size:11px}.exp-venc{color:#a93226}.exp-perto{color:#b35a12}.exp-ok{color:var(--teal-dark)}.exp-env{color:var(--muted);font-weight:600}.exp-btn{padding:7px 10px;font-size:11px}.exp-card .card-acoes{display:flex;align-items:center;gap:4px}.exp-alerta{margin-top:8px;font-size:10px;color:#a93226;font-weight:600}.exp-legenda{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}.exp-legenda span{display:inline-flex;align-items:center;gap:5px}.exp-legenda i{width:10px;height:10px;border-radius:3px;display:inline-block}.exp-st-sel,.exp-pv{padding:6px 8px;border:1px solid #dedfd4;border-radius:6px;font-size:12px;background:#fffcf7;color:var(--ink)}.exp-pv{width:90px}.exp-st-sel.exp-st-1{background:#fff0e3;border-color:var(--orange)}.exp-st-sel.exp-st-2{background:var(--soft);border-color:var(--teal)}.exp-info{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;background:var(--bg);border-radius:8px;padding:10px 12px;font-size:12px;margin:-6px 0 16px}.exp-prev{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px dashed var(--teal);border-radius:8px;padding:12px;font-size:13px;margin-bottom:6px}.exp-prev strong{font-size:16px;color:var(--teal-dark)}
 .exp-obrig{margin-top:8px;font-size:10px;color:#9a4d0e;background:#fff0e3;border-radius:6px;padding:5px 7px;font-weight:600}
 .exp-qtd{border:1px solid var(--border);border-radius:10px;padding:10px 12px 4px;margin:0 0 14px}.exp-qtd legend{font-size:11px;font-weight:700;padding:0 4px}.exp-qtd-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.exp-qtd-grid label{font-size:10px;font-weight:600;display:flex;flex-direction:column;gap:3px}.exp-qtd-grid input{padding:7px;border:1px solid #dce1d7;border-radius:6px;width:100%;background:#fffefb}.exp-qtd-tot{font-size:12px;margin:8px 0}.exp-selbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;background:var(--teal-dark);color:#fff;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:12px}.exp-selbar .spacer{flex:1}.exp-selbar .button.secondary{background:#fff}.exp-selbar .button.text{color:#fff}.exp-tab tr.exp-sel td{background:#f2faf8}.exp-tab tr.exp-dia td{background:#f6f1e9;font-size:11px;font-weight:700;color:var(--teal-dark);padding:7px 12px}
+.form-row.three{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:760px){.form-row.three{grid-template-columns:1fr}}
 </style>
   <script>
     /* ===== ENDEREÇO DA API (link /exec do Apps Script) ===== */
@@ -423,7 +424,7 @@ footer{padding:8px 24px 12px}
   <div class="shell">
     <header class="topbar"><button class="icon-button menu-button" id="menu-toggle" aria-label="Abrir menu">☰</button><span id="breadcrumb">Visão geral</span><div class="top-actions"><label class="global-search"><span aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Buscar escola ou código ELP…" aria-label="Buscar escola em todo o CRM"></label><button type="button" class="sino" id="sino" data-action="sino" aria-label="E-mails novos">🔔</button><button class="sync" data-action="refresh" id="sync-status" title="Atualizar dados da planilha" style="background:none">Tudo salvo</button><span class="date-label" id="date-label"></span><span class="avatar small" id="top-avatar"></span></div></header>
     <main id="main" tabindex="-1"></main>
-    <footer>ALICERCES · CRM <span>Versão da tela 1.51 · 10/12/2026</span></footer>
+    <footer>ALICERCES · CRM <span>Versão da tela 1.52 · 11/12/2026</span></footer>
   </div>
   <dialog id="detail-dialog" class="detail-dialog" aria-labelledby="detail-title"><div id="detail-content"></div></dialog>
   <dialog id="form-dialog" class="form-dialog" aria-labelledby="form-title"><div id="form-content"></div></dialog>
@@ -2105,6 +2106,13 @@ const temAgendaAtiva = () => consultoresAgenda().length > 0;
 const slotsCache = {};
 const contatosComEmail = id => T('CONTATOS').filter(c => c.ID_ESCOLA === id && c.EMAIL && c.ATIVO !== false && !/^false$/i.test(String(c.ATIVO))).sort((a, b) => (sim(b.CONTATO_PRINCIPAL) ? 1 : 0) - (sim(a.CONTATO_PRINCIPAL) ? 1 : 0));
 const optsContatos = id => contatosComEmail(id).map(c => `<option value="${esc(c.ID_CONTATO)}" data-email="${esc(c.EMAIL)}" data-nome="${esc(c.NOME)}">${esc(c.NOME)}${c.CARGO_FUNCAO ? ' (' + esc(c.CARGO_FUNCAO) + ')' : ''} — ${esc(c.EMAIL)}</option>`).join('') + '<option value="">Outra pessoa (digitar o e-mail)</option>';
+/* v1.52: duração de cada tipo de reunião (Configurações › Agenda) */
+const DUR_REUNIAO_PADRAO = { 'apresentacao pedagogica': 45, 'reuniao comercial': 60, 'onboarding': 90, 'treinamento': 120, 'acompanhamento pedagogico': 75, 'renovacao': 60 };
+const semAcento = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const chaveDuracao = t => 'DURACAO_REUNIAO_' + semAcento(t).toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+function duracaoTipo(tipo) { const n = Number(String(((D.config || {})[chaveDuracao(tipo)] || {}).valor || '').replace(',', '.')); return n >= 5 && n <= 600 ? Math.round(n) : (DUR_REUNIAO_PADRAO[semAcento(tipo).toLowerCase().trim()] || 60); }
+const durTxt = m => m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}` : `${m} min`;
+function optsDuracao(sel) { const vs = [15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 210, 240, 300, 360]; if (sel && !vs.includes(sel)) vs.push(sel); return vs.sort((a, b) => a - b).map(m => `<option value="${m}" ${m === sel ? 'selected' : ''}>${durTxt(m)}</option>`).join(''); }
 function specAgendar(idEscola) {
   const e = escola(idEscola), cons = consultoresAgenda();
   const padrao = cons.some(u => u.ID_USUARIO === eu().id) ? eu().id : cons[0].ID_USUARIO;
@@ -2115,45 +2123,64 @@ function specAgendar(idEscola) {
       + `<label class="field">Participante da escola<select data-contato>${e ? optsContatos(e.ID_ESCOLA) : '<option value="">Outra pessoa (digitar o e-mail)</option>'}</select></label>`
       + linha(campo('Nome', 'CONTATO_NOME', 'text', c0 ? c0.NOME : ''), campo('E-mail (recebe o convite)', 'CONTATO_EMAIL', 'email', c0 ? c0.EMAIL : '', true))
       + campo('Outros convidados (opcional)', 'CONVIDADOS', 'text', '', false, 'placeholder="e-mails separados por vírgula"')
-      + `<input type="hidden" name="INICIO" value=""><div class="field">Horário *<div class="slots" data-slots><p class="visual-tip">Carregando horários livres…</p></div></div>`
+      + `<div class="form-row three">${campo('Data', 'DATA_AG', 'date', '', true)}${campo('Horário', 'HORA_AG', 'time', '', true, 'step="300"')}${lista('Duração', 'DURACAO_MIN', '', true)}</div><input type="hidden" name="INICIO" value="">`
+      + `<div class="field">Sugestões de horários livres <small class="secondary-text">(opcional — clique para preencher; você pode escolher qualquer data e horário)</small><div class="slots" data-slots><p class="visual-tip">Carregando horários livres…</p></div></div>`
       + texto('Observações (vão na descrição do evento)', 'OBSERVACOES')
       + `<p class="visual-tip">O evento é criado no Google Agenda com link do Meet, e o participante recebe o convite por e-mail. ${btn('Registrar sem Google (reunião já feita ou fora da agenda) →', 'reuniao-manual', 'text', 'type="button"')}</p>`,
     depois: f => {
       const sel = f.querySelector('[data-contato]'), resp = f.querySelector('[name=RESPONSAVEL]'), escSel = f.querySelector('select[name=ID_ESCOLA]');
       sel.onchange = () => { const o = sel.selectedOptions[0]; f.querySelector('[name=CONTATO_EMAIL]').value = o.dataset.email || ''; f.querySelector('[name=CONTATO_NOME]').value = o.dataset.nome || ''; if (!o.value) f.querySelector('[name=CONTATO_EMAIL]').focus(); };
       if (escSel) escSel.onchange = () => { sel.innerHTML = escSel.value ? optsContatos(escSel.value) : '<option value="">Outra pessoa (digitar o e-mail)</option>'; sel.onchange(); };
-      resp.onchange = () => { f.querySelector('[name=INICIO]').value = ''; delete f.dataset.dia; carregarSlots(f); };
+      const tipoSel = f.querySelector('[name=TIPO_REUNIAO]'), durSel = f.querySelector('[name=DURACAO_MIN]');
+      const porTipo = () => { durSel.innerHTML = optsDuracao(duracaoTipo(tipoSel.value)); };
+      porTipo();
+      tipoSel.addEventListener('change', () => { if (!f.dataset.durManual) { porTipo(); carregarSlots(f); } });
+      durSel.addEventListener('change', () => { f.dataset.durManual = '1'; carregarSlots(f); });
+      const juntar = () => { const dt = f.querySelector('[name=DATA_AG]').value, h = f.querySelector('[name=HORA_AG]').value; f.querySelector('[name=INICIO]').value = dt && h ? dt + 'T' + h.slice(0, 5) : ''; desenharSlots(f); };
+      const adiar = e => { if (e.target.closest && e.target.closest('.form-row.three')) setTimeout(juntar, 0); };
+      f.addEventListener('input', adiar); f.addEventListener('change', adiar);
+      resp.onchange = () => { delete f.dataset.dia; carregarSlots(f); };
       carregarSlots(f);
     },
     onSubmit: async v => {
-      if (!v.INICIO) throw new Error('Escolha um horário.');
+      v.INICIO = v.DATA_AG && v.HORA_AG ? v.DATA_AG + 'T' + String(v.HORA_AG).slice(0, 5) : '';
+      if (!v.INICIO) throw new Error('Escolha a data e o horário.');
       const idE = (e && e.ID_ESCOLA) || v.ID_ESCOLA;
+      const dados = { ...v, ID_ESCOLA: idE }; delete dados.DATA_AG; delete dados.HORA_AG;
+      const msgOk = `Reunião agendada para ${dataHora(v.INICIO)} (${durTxt(Number(v.DURACAO_MIN) || 60)}). Convite enviado para ${v.CONTATO_EMAIL}.`;
       try {
-        await gravar('agendar', { ...v, ID_ESCOLA: idE }, `Reunião agendada para ${dataHora(v.INICIO)}. Convite enviado para ${v.CONTATO_EMAIL}.`);
-        delete slotsCache[v.RESPONSAVEL];
+        try { await gravar('agendar', dados, msgOk); }
+        catch (err) { // v1.52: conflito com a agenda só avisa; a dona da agenda decide
+          if (err.codigo !== 'CONFLITO_AGENDA' || !confirm(err.message)) throw err;
+          await gravar('agendar', { ...dados, CONFIRMAR_CONFLITO: true }, msgOk);
+        }
+        limparSlotsCache(v.RESPONSAVEL);
       } catch (err) {
         if (err.codigo === 'RESPOSTA_INVALIDA' || /Failed to fetch|falar com o servidor/i.test(err.message)) { // v1.27: a resposta se perdeu — confere se a reunião foi criada
           toast('Conferindo se a reunião foi criada…');
           try { await api('horariosLivres', { ID_USUARIO: v.RESPONSAVEL }); await recarregar(); } catch {}
           const feita = T('REUNIOES').find(r => r.RESPONSAVEL === v.RESPONSAVEL && String(r.DATA_HORA_INICIO).slice(0, 16) === v.INICIO && r.STATUS !== 'Cancelada' && r.GOOGLE_EVENT_ID);
-          delete slotsCache[v.RESPONSAVEL];
+          limparSlotsCache(v.RESPONSAVEL);
           if (feita) { toast(`Reunião agendada para ${dataHora(v.INICIO)}. Convite enviado para ${v.CONTATO_EMAIL}.`); return; }
           throw new Error('Não foi possível confirmar o agendamento. Confira a agenda no Google antes de tentar de novo.');
         }
-        if (err.codigo === 'HORARIO_OCUPADO') { delete slotsCache[v.RESPONSAVEL]; const f = $('atv-form') || $('active-form'); if (f) { f.querySelector('[name=INICIO]').value = ''; carregarSlots(f); } }
+        if (err.codigo === 'HORARIO_OCUPADO') { limparSlotsCache(v.RESPONSAVEL); const f = $('atv-form') || $('active-form'); if (f) carregarSlots(f); }
         throw err;
       }
     } };
 }
+const limparSlotsCache = id => Object.keys(slotsCache).forEach(k => { if (k === id || k.startsWith(id + '|')) delete slotsCache[k]; });
 async function carregarSlots(f) {
-  const id = f.querySelector('[name=RESPONSAVEL]').value, box = f.querySelector('[data-slots]');
+  const idU = f.querySelector('[name=RESPONSAVEL]').value, box = f.querySelector('[data-slots]');
+  const durSel = f.querySelector('[name=DURACAO_MIN]'), dur = durSel ? Number(durSel.value) || 0 : 0, id = dur ? idU + '|' + dur : idU; // v1.52: sugestões pela duração escolhida
   const c = slotsCache[id];
   if (c && Date.now() - c.quando < 120000) { f.dataset.slotsDe = id; return desenharSlots(f); }
   box.innerHTML = '<p class="visual-tip">Carregando horários livres…</p>';
   try {
-    slotsCache[id] = { quando: Date.now(), dados: await api('horariosLivres', { ID_USUARIO: id }) };
+    slotsCache[id] = { quando: Date.now(), dados: await api('horariosLivres', dur ? { ID_USUARIO: idU, DURACAO_MIN: dur } : { ID_USUARIO: idU }) };
     if (slotsCache[id].dados.recuperadas) recarregar(); // v1.27: reunião criada no Google que faltava no CRM
-    if (f.isConnected && f.querySelector('[name=RESPONSAVEL]').value === id) { f.dataset.slotsDe = id; desenharSlots(f); }
+    const durAgora = durSel ? Number(durSel.value) || 0 : 0;
+    if (f.isConnected && f.querySelector('[name=RESPONSAVEL]').value === idU && durAgora === dur) { f.dataset.slotsDe = id; desenharSlots(f); }
   } catch (err) { if (f.isConnected) box.innerHTML = `<div class="agenda-erro">⚠️ ${esc(err.message)}</div>`; }
 }
 function desenharSlots(f) {
@@ -2161,13 +2188,13 @@ function desenharSlots(f) {
   const escolhido = f.querySelector('[name=INICIO]').value, porDia = {};
   c.dados.livres.forEach(h => { (porDia[h.slice(0, 10)] = porDia[h.slice(0, 10)] || []).push(h); });
   const dias = Object.keys(porDia);
-  if (!dias.length) { box.innerHTML = vazio('Nenhum horário livre no período de agendamento.'); return; }
+  if (!dias.length) { box.innerHTML = `<p class="visual-tip">Nenhuma sugestão livre para ${c.dados.duracao} min nos horários de atendimento. Escolha a data e o horário acima.</p>`; return; }
   let dia = f.dataset.dia || (escolhido && porDia[escolhido.slice(0, 10)] ? escolhido.slice(0, 10) : dias[0]);
   if (!porDia[dia]) dia = dias[0];
   const rotDia = d => new Date(d + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.', '');
   box.innerHTML = `<div class="slot-dias" role="group" aria-label="Dia">${dias.map(d => `<button type="button" class="slot-dia ${d === dia ? 'active' : ''}" data-action="slot-dia" data-ref="${d}" aria-pressed="${d === dia}">${esc(rotDia(d))}</button>`).join('')}</div>`
     + `<div class="slot-horas" role="group" aria-label="Horário">${porDia[dia].map(h => `<button type="button" class="slot-hora ${h === escolhido ? 'active' : ''}" data-action="slot-hora" data-ref="${h}" aria-pressed="${h === escolhido}">${h.slice(11)}</button>`).join('')}</div>`
-    + `<p class="slot-escolhido">${escolhido ? `✓ ${esc(rotDia(escolhido.slice(0, 10)))} às ${escolhido.slice(11)} · ${c.dados.duracao} min` : `Reuniões de ${c.dados.duracao} min. Escolha o dia e o horário.`}</p>`;
+    + `<p class="slot-escolhido">${escolhido ? `✓ ${esc(rotDia(escolhido.slice(0, 10)))} às ${escolhido.slice(11)} · ${durTxt(c.dados.duracao)}${porDia[escolhido.slice(0, 10)] && porDia[escolhido.slice(0, 10)].includes(escolhido) ? '' : ' · fora das sugestões (o sistema confere conflitos ao agendar)'}` : `Sugestões para reuniões de ${durTxt(c.dados.duracao)}.`}</p>`;
 }
 function specReuniaoGoogle(r) {
   const e = escola(r.ID_ESCOLA);
@@ -2595,10 +2622,16 @@ async function configurar(d, msg) {
 }
 function configPage() {
   if (!eu().gestor) return heading('ACESSO RESTRITO', 'Configurações', 'Esta área é exclusiva para gestores.');
-  const abas = [['parametros', 'Parâmetros'], ['listas', 'Listas'], ['etapas', 'Etapas dos checklists'], ['depara', 'De-para de segmentos'], ['modelos', '✉️ Modelos de e-mail'], ['lixeira', `🗑 Lixeira (${naLixeira().length})`]];
-  const corpo = cfgAba === 'modelos' ? cfgModelos() : cfgAba === 'listas' ? cfgListas() : cfgAba === 'etapas' ? cfgEtapas() : cfgAba === 'depara' ? cfgDepara() : cfgAba === 'lixeira' ? cfgLixeira() : cfgParametros();
+  const abas = [['parametros', 'Parâmetros'], ['listas', 'Listas'], ['etapas', 'Etapas dos checklists'], ['depara', 'De-para de segmentos'], ['agenda', '📅 Agenda'], ['modelos', '✉️ Modelos de e-mail'], ['lixeira', `🗑 Lixeira (${naLixeira().length})`]];
+  const corpo = cfgAba === 'agenda' ? cfgAgenda() : cfgAba === 'modelos' ? cfgModelos() : cfgAba === 'listas' ? cfgListas() : cfgAba === 'etapas' ? cfgEtapas() : cfgAba === 'depara' ? cfgDepara() : cfgAba === 'lixeira' ? cfgLixeira() : cfgParametros();
   return heading('O QUE SUSTENTA O SISTEMA', 'Configurações', 'Ajuste parâmetros, listas e etapas sem mexer na planilha. Visível só para gestores.', btn('↻ Atualizar dados', 'refresh', 'secondary'))
     + `<div class="toolbar"><div class="segmented" role="tablist" aria-label="Seções das configurações">${abas.map(([k, l]) => `<button role="tab" data-action="cfg-aba" data-ref="${k}" class="${cfgAba === k ? 'active' : ''}" aria-selected="${cfgAba === k}">${l}</button>`).join('')}</div><span class="spacer"></span><small class="secondary-text">Planilha: <strong>${esc(D.planilha)}</strong> · servidor ${esc(D.versao)}</small></div>` + corpo;
+}
+function cfgAgenda() { // v1.52
+  const tipos = L('TIPO_REUNIAO');
+  return `<section class="panel"><div class="panel-head"><h2>Duração das reuniões por tipo</h2></div><div class="table-wrap"><table><thead><tr><th>TIPO DE REUNIÃO</th><th>DURAÇÃO (MINUTOS)</th><th></th></tr></thead><tbody>${tipos.map(t => { const temCfg = !!(D.config || {})[chaveDuracao(t)]; return `<tr><td><strong>${esc(t)}</strong></td><td><input type="number" class="cfg-dur" data-tipo="${esc(t)}" min="5" max="600" step="5" value="${duracaoTipo(t)}" aria-label="Duração de ${esc(t)} em minutos" style="width:110px"></td><td><small class="secondary-text">${durTxt(duracaoTipo(t))}${temCfg ? '' : ' · padrão do sistema'}</small></td></tr>`; }).join('')}</tbody></table></div>`
+    + `<div class="inline-actions">${btn('Salvar durações', 'cfg-dur-salvar')}</div>`
+    + `<p class="visual-tip">Agendando pelo CRM, a duração do tipo vem preenchida e pode ser trocada na hora; data e horário são livres (sem antecedência, intervalo ou janelas) e o sistema só avisa se houver conflito na agenda. Na página pública o cliente escolhe primeiro o tipo e vê só os horários em que cabe essa duração (lá valem os horários de atendimento, a antecedência e o intervalo de cada pessoa). Os tipos ficam em Listas › Tipo de reunião.</p></section>`;
 }
 function cfgParametros() {
   const linhas = (D.configTodas || []).slice().sort((a, b) => String(a.CHAVE).localeCompare(b.CHAVE));
@@ -3247,6 +3280,7 @@ addEventListener('click', async e => {
       case 'detail-tab': detailTab = Number(b.dataset.tab); renderDetail(true); $('tab-' + detailTab).focus(); break;
       case 'exp-visao': visaoExp = ref; render(); break; // v1.49
       case 'exp-novo': formPedidoExp(); break;
+      case 'cfg-dur-salvar': { const itens = [...document.querySelectorAll('.cfg-dur')].map(i => ({ tipo: i.dataset.tipo, min: i.value })); if (itens.some(i => !(Number(i.min) >= 5 && Number(i.min) <= 600))) { toast('Use durações entre 5 e 600 minutos.', true); break; } await configurar({ tipo: 'duracoesReuniao', itens }, 'Durações salvas.'); break; } // v1.52
       case 'exp-sel-limpar': selExp.clear(); render(); break; // v1.51
       case 'exp-lote': { const ids = [...selExp].filter(id => T('EXPEDICAO').some(x => x.ID_EXPEDICAO === id && !x.EXCLUIDO_EM && x.STATUS !== b.dataset.st)); if (!ids.length) { toast('Os selecionados já estão nesse status.'); break; } await gravar('statusExpedicaoLote', { ids, STATUS: b.dataset.st }, `${ids.length} pedido(s): ${b.dataset.st}.`); selExp.clear(); render(); break; }
       case 'exp-editar': { const x = T('EXPEDICAO').find(p => p.ID_EXPEDICAO === ref); if (x) formPedidoExp(x); break; }
@@ -3321,7 +3355,7 @@ addEventListener('click', async e => {
       case 'new-meeting': { const idE = b.dataset.id || (detail.open ? detailId : ''); if (temAgendaAtiva()) abrirSpec(specAgendar(idE)); else formReuniao({}, idE); break; }
       case 'reuniao-manual': { const idE = detail.open ? detailId : ''; if (detail.open && painelAtv === 'reuniao') { painelAtv = ''; renderDetail(true); } abrirSpec(specReuniao({}, idE)); break; }
       case 'slot-dia': { const f = b.closest('form'); f.dataset.dia = ref; desenharSlots(f); break; }
-      case 'slot-hora': { const f = b.closest('form'); f.querySelector('[name=INICIO]').value = ref; desenharSlots(f); break; }
+      case 'slot-hora': { const f = b.closest('form'); f.querySelector('[name=INICIO]').value = ref; const dA = f.querySelector('[name=DATA_AG]'), hA = f.querySelector('[name=HORA_AG]'); if (dA && hA) { [[dA, ref.slice(0, 10)], [hA, ref.slice(11, 16)]].forEach(([el, val]) => { el.value = val; const tx = el.parentElement && el.parentElement.querySelector('.dt-txt'); if (tx) { tx.value = isoParaBr(el.type, val); tx.setCustomValidity(''); } }); } desenharSlots(f); break; }
       case 'edit-meeting': formReuniao(achar('REUNIOES', 'ID_REUNIAO', ref)); break;
       case 'new-contract': formContratacao(esc_); break;
       case 'edit-hiring': formEtapasContratacao(achar('CONTRATACOES', 'ID_CONTRATACAO', ref)); break;
