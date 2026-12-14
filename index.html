@@ -429,7 +429,7 @@ footer{padding:8px 24px 12px}
   <div class="shell">
     <header class="topbar"><button class="icon-button menu-button" id="menu-toggle" aria-label="Abrir menu">☰</button><span id="breadcrumb">Visão geral</span><div class="top-actions"><label class="global-search"><span aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Buscar escola ou código ELP…" aria-label="Buscar escola em todo o CRM"></label><button type="button" class="sino" id="sino" data-action="sino" aria-label="E-mails novos">🔔</button><button class="sync" data-action="refresh" id="sync-status" title="Atualizar dados da planilha" style="background:none">Tudo salvo</button><span class="date-label" id="date-label"></span><span class="avatar small" id="top-avatar"></span></div></header>
     <main id="main" tabindex="-1"></main>
-    <footer>ALICERCES · CRM <span>Versão da tela 1.58 · 14/12/2026</span></footer>
+    <footer>ALICERCES · CRM <span>Versão da tela 1.59 · 14/12/2026</span></footer>
   </div>
   <dialog id="detail-dialog" class="detail-dialog" aria-labelledby="detail-title"><div id="detail-content"></div></dialog>
   <dialog id="form-dialog" class="form-dialog" aria-labelledby="form-title"><div id="form-content"></div></dialog>
@@ -1147,16 +1147,40 @@ const alunosTxt = x => x.alunos ? `${x.alunosEst ? '~' : ''}${x.alunos} alunos` 
 function cardExp(x) {
   const prox = x.STATUS === 'Não iniciado' ? ['Em expedição', 'Iniciar expedição ›'] : x.STATUS === 'Em expedição' ? ['Enviado', 'Marcar enviado ✓'] : null;
   return `<article class="lead-card exp-card" style="border-top:4px solid ${EXP_COR[x.urg]}"><div class="card-head"><div><h3>${escolaBtn(x.esc)}</h3><p class="location">ELP ${esc(x.esc.CODIGO_ELP || '—')}${x.chave ? ' · ' + esc(x.chave) : ''}${x.esc.UF ? ' · ' + esc(x.esc.UF) : ''}</p></div>${x.pos ? `<span class="pill" title="Posição na fila">nº ${x.pos}</span>` : ''}</div>`
-    + `<div class="exp-tags">${badge(x.formaCom || x.FORMA, x.FORMA === 'Site' ? 'orange' : 'teal')}${x.acab ? acabBadge(x.acab) : ''}${badge(alunosTxt(x), x.grande ? 'red' : '')}</div>`
+    + `<div class="exp-tags">${badge(x.formaCom || x.FORMA, x.FORMA === 'Site' ? 'orange' : 'teal')}${x.acab ? acabBadge(x.acab) : ''}${badge(alunosTxt(x), x.grande ? 'red' : '')}${(c => c.n ? badge('📦 ' + caixasTxt(c.n, c.incerto), '') : '')(caixasExp(x))}</div>`
     + `<div class="exp-tags">${badge(x.FORMA === 'Site' ? 'Corte ' + ddmm(x.DATA_CORTE) : 'Pedido ' + ddmm(x.DATA_PEDIDO), '')}${badge(x.PRE_VENDA ? 'Pré-venda ' + x.PRE_VENDA : 'Sem pré-venda', '')}</div>`
     + `<div class="card-bottom"><strong class="exp-prazo exp-${x.urg}">${esc(x.prazoTxt)}</strong><span class="card-acoes"><button type="button" class="icon-button" data-action="exp-editar" data-ref="${esc(x.ID_EXPEDICAO)}" title="Editar pedido" aria-label="Editar pedido">✎</button>${prox ? `<button type="button" class="button secondary exp-btn" data-action="exp-status" data-ref="${esc(x.ID_EXPEDICAO)}" data-st="${prox[0]}">${prox[1]}</button>` : ''}</span></div>`
     + (x.limite && x.STATUS !== 'Enviado' ? `<p class="exp-obrig">${x.FORMA === 'Site' ? 'Site: corte + 7 dias úteis' : 'Pedido até 30/11'} · tem que sair da editora até ${ddmm(x.limite)}</p>` : '')
     + (x.alerta ? `<p class="exp-alerta">A previsão pela fila passa de ${ddmm(x.limite)}</p>` : '') + `</article>`;
 }
+/* v1.59: caixas (24 × 50 × 34 cm) — quantos materiais de aluno cabem em cada caixa, por faixa e acabamento (dados da expedição, 14/12/2026) */
+const CAIXA_M3 = 0.24 * 0.50 * 0.34;
+function capCaixa(f, acab) {
+  const m = f.match(/^Infantil (\d)$/), n = m ? 0 : parseInt(f, 10), enc = acab === 'Encadernado';
+  if (m) return { 1: 25, 2: 18, 3: 14 }[m[1]] || (enc ? 28 : 26); // Infantil 4 e 5: furado 26 / encadernado 28
+  if (n >= 1 && n <= 3) return enc ? 14 : 7;
+  if (n === 4 || n === 5) return 12;
+  if (n >= 6 && n <= 9) return enc ? 14 : 7;
+  return 0;
+}
+/** Caixas de um pedido: soma, faixa a faixa, quantidade ÷ capacidade (pelo acabamento do contrato) e arredonda para cima por escola.
+ *  Faixa sem acabamento conhecido (ou com os dois) conta como furado — cabe menos, então a previsão não fica curta. */
+function caixasExp(x) {
+  let fr = 0, incerto = !!x.faixasEst;
+  Object.entries(x.faixasQ || {}).forEach(([f, q]) => {
+    q = Number(q) || 0; if (!q) return;
+    const s = (x.acabFx || {})[f], acab = /^Infantil [123]$/.test(f) ? 'Furado' : s && s.size === 1 ? [...s][0] : 'Furado';
+    if (!/^Infantil [123]$/.test(f) && !(s && s.size === 1)) incerto = true;
+    const cap = capCaixa(f, acab); if (cap) fr += q / cap;
+  });
+  return { n: Math.ceil(fr - 1e-9), incerto };
+}
+const caixasTxt = (n, inc) => `${inc ? '~' : ''}${n} caixa${n === 1 ? '' : 's'}`;
+function somaCaixas(l) { let n = 0, inc = false; l.forEach(x => { const c = caixasExp(x); n += c.n; inc = inc || c.incerto; }); return { n, inc, m3: n * CAIXA_M3 }; }
 function barraSelExp(rs) {
   const sel = rs.filter(x => selExp.has(x.ID_EXPEDICAO)); if (!sel.length) return '';
-  const tot = sel.reduce((a, x) => a + (x.alunos || 0), 0), est = sel.some(x => x.alunosEst), grandes = sel.filter(x => x.grande).length;
-  return `<div class="exp-selbar" role="region" aria-label="Pedidos selecionados"><strong>${sel.length} escola(s) selecionada(s)</strong><span>${est ? '~' : ''}${tot} alunos</span><span>${sel.length - grandes} até ${limiteAlunos()} alunos · ${grandes} acima</span><span class="spacer"></span>${['Não iniciado', 'Em expedição', 'Enviado'].map(s => btn(s === 'Enviado' ? 'Marcar enviado' : s === 'Em expedição' ? 'Em expedição' : 'Voltar p/ não iniciado', 'exp-lote', s === 'Enviado' ? '' : 'secondary', `data-st="${s}"`)).join('')}${btn('Limpar', 'exp-sel-limpar', 'text')}</div>`;
+  const tot = sel.reduce((a, x) => a + (x.alunos || 0), 0), est = sel.some(x => x.alunosEst), grandes = sel.filter(x => x.grande).length, cx = somaCaixas(sel);
+  return `<div class="exp-selbar" role="region" aria-label="Pedidos selecionados"><strong>${sel.length} escola(s) selecionada(s)</strong><span>${est ? '~' : ''}${tot} alunos</span><span class="exp-cx">📦 ${caixasTxt(cx.n, cx.inc)} · ${cx.m3.toFixed(2).replace('.', ',')} m³</span><span>${sel.length - grandes} até ${limiteAlunos()} alunos · ${grandes} acima</span><span class="spacer"></span>${['Não iniciado', 'Em expedição', 'Enviado'].map(s => btn(s === 'Enviado' ? 'Marcar enviado' : s === 'Em expedição' ? 'Em expedição' : 'Voltar p/ não iniciado', 'exp-lote', s === 'Enviado' ? '' : 'secondary', `data-st="${s}"`)).join('')}${btn('Limpar', 'exp-sel-limpar', 'text')}</div>`;
 }
 function expedicaoPage() {
   const todos = pedidosExp(), rs = filtrarExp(todos), h = hoje();
@@ -1164,7 +1188,7 @@ function expedicaoPage() {
   const formas = [...new Set(todos.map(x => x.formaCom).filter(Boolean))].sort();
   const seg = (v, t) => `<button data-action="exp-visao" data-ref="${v}" class="${visaoExp === v ? 'active' : ''}" aria-pressed="${visaoExp === v}">${t}</button>`;
   const toolbar = `<div class="toolbar"><input id="page-search" type="search" value="${esc(query)}" placeholder="Buscar escola, código ELP, chave ou pré-venda" aria-label="Filtrar"><select id="exp-forma-filter" aria-label="Forma de comercialização"><option value="">Todas as formas</option>${formas.map(f => `<option ${formaExp === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select>${filtroRegiao()}<span class="spacer"></span><div class="segmented" aria-label="Visualização">${seg('fila', '▥ Fila')}${seg('lista', '☰ Lista')}${seg('cortes', '✂ Cortes programados')}</div></div>`;
-  const legenda = `<p class="visual-tip exp-legenda"><span><i style="background:#c0392b"></i>Prazo vencido / não cumpre</span><span><i style="background:var(--orange)"></i>Prazo em até 3 dias úteis</span><span><i style="background:var(--teal)"></i>No prazo</span> · Envios a partir de ${data(inicioExp())} · Capacidade: ${capP} escolas/dia de até ${limiteAlunos()} alunos ou ${capG}/dia acima disso (mescladas no mesmo dia) · Ordem: data do pedido (boleto) ou de corte (site) · Boleto com pedido até 30/11 sai até 05/01 · Site: corte + 7 dias úteis · sem fins de semana e feriados nacionais${carnavalFeriado() ? ' (Carnaval conta)' : ''} · “~” = alunos do contrato (pedido sem quantidades)</p>`;
+  const legenda = `<p class="visual-tip exp-legenda"><span><i style="background:#c0392b"></i>Prazo vencido / não cumpre</span><span><i style="background:var(--orange)"></i>Prazo em até 3 dias úteis</span><span><i style="background:var(--teal)"></i>No prazo</span> · Envios a partir de ${data(inicioExp())} · Capacidade: ${capP} escolas/dia de até ${limiteAlunos()} alunos ou ${capG}/dia acima disso (mescladas no mesmo dia) · Ordem: data do pedido (boleto) ou de corte (site) · Boleto com pedido até 30/11 sai até 05/01 · Site: corte + 7 dias úteis · sem fins de semana e feriados nacionais${carnavalFeriado() ? ' (Carnaval conta)' : ''} · “~” = alunos do contrato (pedido sem quantidades) · 📦 Caixas de 24×50×34 cm (0,04 m³), pela capacidade de cada faixa e acabamento; faixa sem acabamento definido conta como furado (cabe menos)</p>`;
   let corpo;
   if (visaoExp === 'cortes') corpo = cortesExp(todos);
   else if (visaoExp === 'lista') {
@@ -1173,11 +1197,11 @@ function expedicaoPage() {
     listaExpAtual = l;
     const todasSel = l.length && l.every(x => selExp.has(x.ID_EXPEDICAO));
     let diaAnt = '';
-    corpo = legenda + barraSelExp(todos) + `<section class="panel table-wrap"><table class="exp-tab"><thead><tr><th><input type="checkbox" id="exp-sel-todas" ${todasSel ? 'checked' : ''} aria-label="Selecionar todos"></th><th>CÓD. ELP</th><th>CHAVE</th><th>STATUS</th><th>NOME FANTASIA</th><th>UF</th><th>FORMA DE COMERCIALIZAÇÃO</th><th>ACABAMENTO</th><th>ALUNOS</th><th>PRÉ-VENDA</th><th>PEDIDO / CORTE</th><th>PREVISÃO DE SAÍDA</th><th>PRAZO OBRIGATÓRIO</th><th></th></tr></thead><tbody>${l.map(x => {
+    corpo = legenda + barraSelExp(todos) + `<section class="panel table-wrap"><table class="exp-tab"><thead><tr><th><input type="checkbox" id="exp-sel-todas" ${todasSel ? 'checked' : ''} aria-label="Selecionar todos"></th><th>CÓD. ELP</th><th>CHAVE</th><th>STATUS</th><th>NOME FANTASIA</th><th>UF</th><th>FORMA DE COMERCIALIZAÇÃO</th><th>ACABAMENTO</th><th>ALUNOS</th><th>CAIXAS</th><th>PRÉ-VENDA</th><th>PEDIDO / CORTE</th><th>PREVISÃO DE SAÍDA</th><th>PRAZO OBRIGATÓRIO</th><th></th></tr></thead><tbody>${l.map(x => {
       const novoDia = x.STATUS !== 'Enviado' && x.prev && x.prev !== diaAnt; if (novoDia) diaAnt = x.prev;
       const doDia = novoDia ? l.filter(y => y.STATUS !== 'Enviado' && y.prev === x.prev) : null;
-      return (novoDia ? `<tr class="exp-dia"><td colspan="14">Saída prevista ${data(x.prev)} · ${doDia.length} escola(s) · ${doDia.reduce((a, y) => a + (y.alunos || 0), 0)} alunos</td></tr>` : '')
-        + `<tr class="${selExp.has(x.ID_EXPEDICAO) ? 'exp-sel' : ''}"><td><input type="checkbox" class="exp-sel-ck" data-ref="${esc(x.ID_EXPEDICAO)}" ${selExp.has(x.ID_EXPEDICAO) ? 'checked' : ''} aria-label="Selecionar ${esc(x.esc.NOME_ESCOLA)}"></td><td>${esc(x.esc.CODIGO_ELP || '—')}</td><td>${x.chave ? `<code>${esc(x.chave)}</code>` : '—'}</td><td><select class="exp-st-sel exp-st-${EXP_ST.indexOf(x.STATUS)}" data-ref="${esc(x.ID_EXPEDICAO)}" aria-label="Status de ${esc(x.esc.NOME_ESCOLA)}">${EXP_ST.map(s => `<option ${s === x.STATUS ? 'selected' : ''}>${s}</option>`).join('')}</select></td><td>${escolaBtn(x.esc)}</td><td>${esc(x.esc.UF || '—')}</td><td>${badge(x.formaCom || x.FORMA, x.FORMA === 'Site' ? 'orange' : 'teal')}</td><td>${acabBadge(x.acab)}</td><td><strong class="${x.grande ? 'exp-venc' : ''}">${x.alunos ? (x.alunosEst ? '~' : '') + x.alunos : '—'}</strong>${x.alunosFx != null ? `<small class="secondary-text">${x.faixasEst ? '~' : ''}${x.alunosFx} nas faixas filtradas</small>` : ''}</td><td><input class="exp-pv" data-ref="${esc(x.ID_EXPEDICAO)}" value="${esc(x.PRE_VENDA || '')}" placeholder="nº" maxlength="60" aria-label="Pré-venda de ${esc(x.esc.NOME_ESCOLA)}"></td><td>${x.FORMA === 'Site' ? 'Corte ' + ddmm(x.DATA_CORTE) : 'Pedido ' + ddmm(x.DATA_PEDIDO)}</td><td><strong class="exp-prazo exp-${x.urg}">${esc(x.prazoTxt)}</strong>${x.pos ? `<small class="secondary-text">nº ${x.pos} na fila</small>` : ''}</td><td>${x.limite ? `<strong class="${x.alerta || x.urg === 'venc' ? 'exp-venc' : ''}">${data(x.limite)}</strong>` : '<span class="secondary-text">—</span>'}</td><td><button type="button" class="icon-button" data-action="exp-editar" data-ref="${esc(x.ID_EXPEDICAO)}" title="Editar pedido" aria-label="Editar pedido">✎</button></td></tr>`;
+      return (novoDia ? `<tr class="exp-dia"><td colspan="15">Saída prevista ${data(x.prev)} · ${doDia.length} escola(s) · ${doDia.reduce((a, y) => a + (y.alunos || 0), 0)} alunos · 📦 ${(c => caixasTxt(c.n, c.inc) + ' (' + c.m3.toFixed(2).replace('.', ',') + ' m³)')(somaCaixas(doDia))}</td></tr>` : '')
+        + `<tr class="${selExp.has(x.ID_EXPEDICAO) ? 'exp-sel' : ''}"><td><input type="checkbox" class="exp-sel-ck" data-ref="${esc(x.ID_EXPEDICAO)}" ${selExp.has(x.ID_EXPEDICAO) ? 'checked' : ''} aria-label="Selecionar ${esc(x.esc.NOME_ESCOLA)}"></td><td>${esc(x.esc.CODIGO_ELP || '—')}</td><td>${x.chave ? `<code>${esc(x.chave)}</code>` : '—'}</td><td><select class="exp-st-sel exp-st-${EXP_ST.indexOf(x.STATUS)}" data-ref="${esc(x.ID_EXPEDICAO)}" aria-label="Status de ${esc(x.esc.NOME_ESCOLA)}">${EXP_ST.map(s => `<option ${s === x.STATUS ? 'selected' : ''}>${s}</option>`).join('')}</select></td><td>${escolaBtn(x.esc)}</td><td>${esc(x.esc.UF || '—')}</td><td>${badge(x.formaCom || x.FORMA, x.FORMA === 'Site' ? 'orange' : 'teal')}</td><td>${acabBadge(x.acab)}</td><td><strong class="${x.grande ? 'exp-venc' : ''}">${x.alunos ? (x.alunosEst ? '~' : '') + x.alunos : '—'}</strong>${x.alunosFx != null ? `<small class="secondary-text">${x.faixasEst ? '~' : ''}${x.alunosFx} nas faixas filtradas</small>` : ''}</td><td>${(c => c.n ? `<strong>${caixasTxt(c.n, c.incerto)}</strong>` : '—')(caixasExp(x))}</td><td><input class="exp-pv" data-ref="${esc(x.ID_EXPEDICAO)}" value="${esc(x.PRE_VENDA || '')}" placeholder="nº" maxlength="60" aria-label="Pré-venda de ${esc(x.esc.NOME_ESCOLA)}"></td><td>${x.FORMA === 'Site' ? 'Corte ' + ddmm(x.DATA_CORTE) : 'Pedido ' + ddmm(x.DATA_PEDIDO)}</td><td><strong class="exp-prazo exp-${x.urg}">${esc(x.prazoTxt)}</strong>${x.pos ? `<small class="secondary-text">nº ${x.pos} na fila</small>` : ''}</td><td>${x.limite ? `<strong class="${x.alerta || x.urg === 'venc' ? 'exp-venc' : ''}">${data(x.limite)}</strong>` : '<span class="secondary-text">—</span>'}</td><td><button type="button" class="icon-button" data-action="exp-editar" data-ref="${esc(x.ID_EXPEDICAO)}" title="Editar pedido" aria-label="Editar pedido">✎</button></td></tr>`;
     }).join('')}</tbody></table>${!l.length ? vazio('Nenhum pedido encontrado.') : ''}</section>`;
   } else {
     const col = (st, lista) => `<section class="kanban-column"><div class="kanban-heading"><span><i class="stage-dot"></i>${st}</span><span>${badge(lista.length, '')} ${badge(lista.reduce((a, x) => a + (x.alunos || 0), 0) + ' alunos', '')}</span></div>${lista.map(cardExp).join('')}${!lista.length ? vazio(st === 'Enviado' ? 'Os pedidos enviados<br>aparecem aqui.' : 'Nenhum pedido aqui.') : ''}</section>`;
