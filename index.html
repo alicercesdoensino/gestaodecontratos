@@ -429,7 +429,7 @@ footer{padding:8px 24px 12px}
   <div class="shell">
     <header class="topbar"><button class="icon-button menu-button" id="menu-toggle" aria-label="Abrir menu">☰</button><span id="breadcrumb">Visão geral</span><div class="top-actions"><label class="global-search"><span aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Buscar escola ou código ELP…" aria-label="Buscar escola em todo o CRM"></label><button type="button" class="sino" id="sino" data-action="sino" aria-label="E-mails novos">🔔</button><button class="sync" data-action="refresh" id="sync-status" title="Atualizar dados da planilha" style="background:none">Tudo salvo</button><span class="date-label" id="date-label"></span><span class="avatar small" id="top-avatar"></span></div></header>
     <main id="main" tabindex="-1"></main>
-    <footer>ALICERCES · CRM <span>Versão da tela 1.61 · 15/12/2026</span></footer>
+    <footer>ALICERCES · CRM <span>Versão da tela 1.62 · 15/12/2026</span></footer>
   </div>
   <dialog id="detail-dialog" class="detail-dialog" aria-labelledby="detail-title"><div id="detail-content"></div></dialog>
   <dialog id="form-dialog" class="form-dialog" aria-labelledby="form-title"><div id="form-content"></div></dialog>
@@ -1359,7 +1359,7 @@ function clientesPage() {
   const nG = contaO('GANHO'), nGA = contaO('GANHO_AND');
   const faixaGanhos = nG ? `<section class="panel ganhos-strip"><span class="ganhos-ico" aria-hidden="true">🏆</span><div><strong>${nG} ganho(s) da prospecção</strong><small>${nGA} em contratação · ${nG - nGA} com contratação concluída</small></div><div class="ganhos-acoes">${btn('Kanban da contratação', 'ganhos-ver', origemFiltro === 'GANHO_AND' && viewClientes === 'kcom' ? '' : 'secondary', 'data-ref="kcom"')}${btn('Lista', 'ganhos-ver', origemFiltro === 'GANHO_AND' && viewClientes === 'lista' ? '' : 'secondary', 'data-ref="lista"')}${origemFiltro ? btn('Limpar', 'ganhos-ver', 'text', 'data-ref="limpar"') : ''}</div></section>` : '';
   const visao = `<div class="segmented" aria-label="Visualização">${[['cards', '▦ Cards'], ['lista', '☰ Lista'], ['kcom', '▥ Kanban comercial'], ['kped', '▥ Kanban pedagógico']].map(([v, l]) => `<button data-action="cli-view" data-ref="${v}" class="${viewClientes === v ? 'active' : ''}" aria-pressed="${viewClientes === v}">${l}</button>`).join('')}</div>`;
-  const topo = heading('PARCERIAS QUE CONTINUAM', 'Clientes', 'Uma visão completa de cada escola, do contrato à renovação.', '') + faixaGanhos + filtros(false, filtroVig + filtroOrigem + filtroValid + filtroEtapas + `<select id="ren-filter" aria-label="Renovação"><option value="">Renovação: todas</option>${['Em negociação', 'Renovada', 'Não renovada'].map(v => `<option ${renFiltro === v ? 'selected' : ''}>${v}</option>`).join('')}<option value="sem" ${renFiltro === 'sem' ? 'selected' : ''}>Sem renovação aberta</option></select><small class="secondary-text">${lista.length} cliente(s)</small>` + visao);
+  const topo = heading('PARCERIAS QUE CONTINUAM', 'Clientes', 'Uma visão completa de cada escola, do contrato à renovação.', btn('⬇ Exportar planilha', 'cli-exportar', 'secondary')) + faixaGanhos + filtros(false, filtroVig + filtroOrigem + filtroValid + filtroEtapas + `<select id="ren-filter" aria-label="Renovação"><option value="">Renovação: todas</option>${['Em negociação', 'Renovada', 'Não renovada'].map(v => `<option ${renFiltro === v ? 'selected' : ''}>${v}</option>`).join('')}<option value="sem" ${renFiltro === 'sem' ? 'selected' : ''}>Sem renovação aberta</option></select><small class="secondary-text">${lista.length} cliente(s)</small>` + visao);
   const vazioTxt = !lista.length ? vazio(clientes().length ? 'Nenhum cliente para estes filtros.' : 'Nenhum cliente ainda. Quando você registrar uma contratação, a escola aparece aqui.') : '';
   listaCliAtual = lista;
   if (viewClientes === 'lista') return topo + barraLote(lista) + listaClientes(lista) + vazioTxt;
@@ -2747,6 +2747,28 @@ function relatoriosPage() {
     + `<section class="panel"><div class="panel-head"><h2>Origem dos leads</h2></div><div class="report-bars">${Object.entries(origens).sort((a, b) => b[1] - a[1]).map(([m, n]) => `<div class="funnel-row"><span>${esc(m)}</span><div class="bar-track"><div class="bar-fill" style="width:${n / (base || 1) * 100}%"></div></div><strong>${n}</strong></div>`).join('') || vazio('Sem dados.')}</div></section>`
     + `<section class="panel"><div class="panel-head"><h2>Renovações</h2></div>${T('RENOVACOES').filter(daReg).map(r => `<div class="agenda-item"><span class="event-line"></span><div><h3>${escolaBtn(escola(r.ID_ESCOLA))}</h3><p>Ano ${esc(r.ANO_LETIVO_DESTINO)} · ${esc(r.STATUS)} · ${esc(nomeUsuario(r.RESPONSAVEL))}</p></div></div>`).join('') || vazio('Nenhuma renovação registrada.')}</section></div>`;
 }
+/* v1.62: exportar clientes (escolas exibidas) em .xlsx */
+function statusExport(e) {
+  if (vigenciaEscola(e) === 'Rescisão') return 'Rescindida';
+  const r = renovacaoAtual(e.ID_ESCOLA); if (r && r.STATUS) return r.STATUS;
+  if (T('CONTRATACOES').some(x => x.ID_ESCOLA === e.ID_ESCOLA && x.STATUS === 'Em andamento')) return 'Em processo';
+  return vigenciaEscola(e) === 'Sem contrato' ? 'Sem contrato' : 'Vigente';
+}
+async function exportarClientesXlsx() {
+  const lista = listaCliAtual || [];
+  if (!lista.length) { toast('Nenhuma escola na tela para exportar.'); return; }
+  let X; try { X = await carregarXlsx(); } catch (err) { toast(err.message, true); return; }
+  const pct = v => v === '' || v === undefined || v === null ? '' : String(v).replace('.', ',') + (/%$/.test(String(v)) ? '' : '%');
+  const dt = v => !v ? '' : /^\d{4}-\d{2}-\d{2}/.test(String(v)) ? new Date(dia(v) + 'T12:00:00').toLocaleDateString('pt-BR') : String(v);
+  const cab = ['Código ELP', 'Chave', 'Forma de comercialização', 'Comissão', 'Desconto', '1º pedido', 'Data de corte', 'Razão Social', 'Nome Fantasia', 'Status'];
+  const linhas = lista.map(e => { const c = dadosCliente(e).c || {}; return [e.CODIGO_ELP || '', c.CHAVE || '', c.FORMA_COMERCIALIZACAO || '', pct(c.PERCENTUAL_COMISSAO), pct(c.PERCENTUAL_DESCONTO), dt(c.DATA_PRIMEIRO_PEDIDO), dt(c.DATA_CORTE), e.RAZAO_SOCIAL || '', e.NOME_ESCOLA || '', statusExport(e)]; });
+  const ws = X.utils.aoa_to_sheet([cab].concat(linhas.map(l => l.map(v => String(v ?? '')))));
+  ws['!cols'] = [12, 22, 26, 10, 10, 12, 13, 40, 36, 16].map(w => ({ wch: w }));
+  ws['!autofilter'] = { ref: `A1:J${linhas.length + 1}` };
+  const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'Clientes');
+  X.writeFile(wb, `clientes-crm-alicerces-${hoje()}.xlsx`);
+  toast(`${linhas.length} escola(s) exportada(s).`);
+}
 function exportarCsv() {
   const linhas = [['ID_ESCOLA', 'CODIGO_ELP', 'CLIENTE_DESDE', 'ESCOLA', 'CIDADE', 'UF', 'REGIAO', 'CNPJ', 'STATUS', 'ETAPA', 'RESPONSAVEL', 'CONTATO', 'TELEFONE', 'EMAIL']].concat(T('ESCOLAS').map(e => { const o = oportunidadeDe(e.ID_ESCOLA) || {}, c = principal(e.ID_ESCOLA) || {}; return [e.ID_ESCOLA, e.CODIGO_ELP, e.CLIENTE_DESDE, e.NOME_ESCOLA, e.CIDADE, e.UF, regiaoDe(e.UF), e.CNPJ, e.STATUS_GERAL, o.ETAPA, nomeUsuario(o.RESPONSAVEL_ATUAL), c.NOME, c.TELEFONE, c.EMAIL]; }));
   const csv = '﻿' + linhas.map(l => l.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\n');
@@ -3559,6 +3581,7 @@ addEventListener('click', async e => {
       case 'agenda-testar': testarAgenda(achar('USUARIOS', 'ID_USUARIO', ref), b); break;
       case 'reset-pass': if (confirmar(b, 'Clique de novo para confirmar')) { const r = await api('resetarSenha', { idUsuario: ref }); toast(r.mensagem); } break;
       case 'export-csv': exportarCsv(); break;
+      case 'cli-exportar': exportarClientesXlsx(); break; // v1.62
       case 'cfg-aba': cfgAba = ref; render(); break;
       case 'modelo-novo': formModelo({}); break;
       case 'link-novo': formLink({}); break;
