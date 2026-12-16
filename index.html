@@ -431,7 +431,7 @@ footer{padding:8px 24px 12px}
   <div class="shell">
     <header class="topbar"><button class="icon-button menu-button" id="menu-toggle" aria-label="Abrir menu">☰</button><span id="breadcrumb">Visão geral</span><div class="top-actions"><label class="global-search"><span aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Buscar escola ou código ELP…" aria-label="Buscar escola em todo o CRM"></label><button type="button" class="sino" id="sino" data-action="sino" aria-label="E-mails novos">🔔</button><button class="sync" data-action="refresh" id="sync-status" title="Atualizar dados da planilha" style="background:none">Tudo salvo</button><span class="date-label" id="date-label"></span><span class="avatar small" id="top-avatar"></span></div></header>
     <main id="main" tabindex="-1"></main>
-    <footer>ALICERCES · CRM <span>Versão da tela 1.69 · 15/12/2026</span></footer>
+    <footer>ALICERCES · CRM <span>Versão da tela 1.70 · 15/12/2026</span></footer>
   </div>
   <dialog id="detail-dialog" class="detail-dialog" aria-labelledby="detail-title"><div id="detail-content"></div></dialog>
   <dialog id="form-dialog" class="form-dialog" aria-labelledby="form-title"><div id="form-content"></div></dialog>
@@ -497,6 +497,9 @@ let filtroHist = '', anoAlunos = '';
 const selCli = new Set(); // v1.18: escolas marcadas em Clientes para ação em lote
 let validFiltro = ''; // v1.46
 let finFiltro = ''; // v1.65: status financeiro
+let formaFiltro = ''; // v1.70: forma de comercialização (do aditivo mais recente, espelhado no contrato)
+const normFormaTxt = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2010-\u2015-]+/g, '-').replace(/\s+/g, ' ').trim().toLowerCase();
+const formaDaEscola = e => { const c = contratosDe(e.ID_ESCOLA).find(x => statusContrato(x) !== 'Rescisão') || contratosDe(e.ID_ESCOLA)[0]; return c ? String(c.FORMA_COMERCIALIZACAO || '') : ''; };
 let regiao = '', viewClientes = 'cards', renFiltro = '', origemFiltro = '', etapaProsp = '', listaCliAtual = [], etapaComFiltro = '', etapaPedFiltro = '', kanbanComProc = 'REN'; // região vale para Prospecção, Clientes e Relatórios (fica ao trocar de página)
 const REGIOES = { 'Sul': ['PR', 'SC', 'RS'], 'Sudeste': ['SP', 'RJ', 'MG', 'ES'], 'Centro-Oeste': ['MT', 'MS', 'GO', 'DF'], 'Norte': ['AM', 'PA', 'AC', 'RO', 'RR', 'AP', 'TO'], 'Nordeste': ['MA', 'PI', 'CE', 'RN', 'PB', 'PE', 'AL', 'SE', 'BA'] };
 const regiaoDe = uf => Object.keys(REGIOES).find(r => REGIOES[r].includes(String(uf || '').trim().toUpperCase())) || 'Sem UF';
@@ -1338,6 +1341,7 @@ function clientesPage() {
     if (origemFiltro && !passaOrigem(e, origemFiltro)) return false;
     if (validFiltro && !!e.VALIDADO_EM !== (validFiltro === 'S')) return false;
     if (finFiltro && (e.STATUS_FINANCEIRO || 'sem') !== finFiltro) return false; // v1.65
+    if (formaFiltro && (formaFiltro === 'sem' ? formaDaEscola(e) !== '' : normFormaTxt(formaDaEscola(e)) !== formaFiltro)) return false; // v1.70
     if (renFiltro) { const r = renovacaoAtual(e.ID_ESCOLA); if (renFiltro === 'sem' ? r : !r || r.STATUS !== renFiltro) return false; }
     const anos = T('ANOS_LETIVOS').filter(a => a.ID_ESCOLA === e.ID_ESCOLA);
     if (owner && !anos.some(a => a.RESPONSAVEL_COMERCIAL === owner || a.RESPONSAVEL_PEDAGOGICO === owner)) return false;
@@ -1361,11 +1365,13 @@ function clientesPage() {
   const contaVig = v => baseV.filter(e => vigenciaEscola(e) === v).length;
   const filtroVig = `<select id="vig-filter" aria-label="Vigência"><option value="">Vigência: vigentes e em processo (${baseV.length - contaVig('Rescisão')})</option>${['Vigente', 'Em processo', 'Sem contrato', 'Rescisão'].map(v => `<option value="${v}" ${vigFiltro === v ? 'selected' : ''}>${v === 'Rescisão' ? 'Rescindidas (arquivadas)' : v} (${contaVig(v)})</option>`).join('')}</select>`;
   const filtroFin = `<select id="fin-filter" aria-label="Status financeiro"><option value="">Financeiro: todos</option>${['Adimplente', 'Inadimplente'].map(v => `<option ${finFiltro === v ? 'selected' : ''}>${v}</option>`).join('')}<option value="sem" ${finFiltro === 'sem' ? 'selected' : ''}>Sem status financeiro</option></select>`;
+  const formasCli = (() => { const m = new Map(); L('FORMA_COMERCIALIZACAO').forEach(f => m.set(normFormaTxt(f), f)); T('ESCOLAS').filter(e => e.STATUS_GERAL === 'Cliente' && !e.EXCLUIDO_EM).forEach(e => { const f = formaDaEscola(e); if (f && !m.has(normFormaTxt(f))) m.set(normFormaTxt(f), f); }); return [...m.entries()]; })();
+  const filtroForma = `<select id="forma-filter" aria-label="Forma de comercialização"><option value="">Forma: todas</option>${formasCli.map(([k, f]) => `<option value="${esc(k)}" ${formaFiltro === k ? 'selected' : ''}>${esc(f)}</option>`).join('')}<option value="sem" ${formaFiltro === 'sem' ? 'selected' : ''}>Sem forma de comercialização</option></select>`;
   const filtroValid = `<select id="valid-filter" aria-label="Validação"><option value="">Validação: todas</option><option value="S" ${validFiltro === 'S' ? 'selected' : ''}>✓ Validados (${nV})</option><option value="N" ${validFiltro === 'N' ? 'selected' : ''}>Não validados (${baseV.length - nV})</option></select>`;
   const nG = contaO('GANHO'), nGA = contaO('GANHO_AND');
   const faixaGanhos = nG ? `<section class="panel ganhos-strip"><span class="ganhos-ico" aria-hidden="true">🏆</span><div><strong>${nG} ganho(s) da prospecção</strong><small>${nGA} em contratação · ${nG - nGA} com contratação concluída</small></div><div class="ganhos-acoes">${btn('Kanban da contratação', 'ganhos-ver', origemFiltro === 'GANHO_AND' && viewClientes === 'kcom' ? '' : 'secondary', 'data-ref="kcom"')}${btn('Lista', 'ganhos-ver', origemFiltro === 'GANHO_AND' && viewClientes === 'lista' ? '' : 'secondary', 'data-ref="lista"')}${origemFiltro ? btn('Limpar', 'ganhos-ver', 'text', 'data-ref="limpar"') : ''}</div></section>` : '';
   const visao = `<div class="segmented" aria-label="Visualização">${[['cards', '▦ Cards'], ['lista', '☰ Lista'], ['kcom', '▥ Kanban comercial'], ['kped', '▥ Kanban pedagógico']].map(([v, l]) => `<button data-action="cli-view" data-ref="${v}" class="${viewClientes === v ? 'active' : ''}" aria-pressed="${viewClientes === v}">${l}</button>`).join('')}</div>`;
-  const topo = heading('PARCERIAS QUE CONTINUAM', 'Clientes', 'Uma visão completa de cada escola, do contrato à renovação.', btn('⬇ Exportar planilha', 'cli-exportar', 'secondary')) + faixaGanhos + filtros(false, filtroVig + filtroOrigem + filtroValid + filtroFin + filtroEtapas + `<select id="ren-filter" aria-label="Renovação"><option value="">Renovação: todas</option>${['Em negociação', 'Renovada', 'Não renovada'].map(v => `<option ${renFiltro === v ? 'selected' : ''}>${v}</option>`).join('')}<option value="sem" ${renFiltro === 'sem' ? 'selected' : ''}>Sem renovação aberta</option></select><small class="secondary-text">${lista.length} cliente(s)</small>` + visao);
+  const topo = heading('PARCERIAS QUE CONTINUAM', 'Clientes', 'Uma visão completa de cada escola, do contrato à renovação.', btn('⬇ Exportar planilha', 'cli-exportar', 'secondary')) + faixaGanhos + filtros(false, filtroVig + filtroOrigem + filtroForma + filtroValid + filtroFin + filtroEtapas + `<select id="ren-filter" aria-label="Renovação"><option value="">Renovação: todas</option>${['Em negociação', 'Renovada', 'Não renovada'].map(v => `<option ${renFiltro === v ? 'selected' : ''}>${v}</option>`).join('')}<option value="sem" ${renFiltro === 'sem' ? 'selected' : ''}>Sem renovação aberta</option></select><small class="secondary-text">${lista.length} cliente(s)</small>` + visao);
   const vazioTxt = !lista.length ? vazio(clientes().length ? 'Nenhum cliente para estes filtros.' : 'Nenhum cliente ainda. Quando você registrar uma contratação, a escola aparece aqui.') : '';
   listaCliAtual = lista;
   if (viewClientes === 'lista') return topo + barraLote(lista) + listaClientes(lista) + vazioTxt;
@@ -3774,6 +3780,7 @@ addEventListener('change', async e => {
   if (el.id === 'vig-filter') { vigFiltro = el.value; render(); } // v1.60
   if (el.id === 'valid-filter') { validFiltro = el.value; render(); }
   if (el.id === 'fin-filter') { finFiltro = el.value; render(); } // v1.65
+  if (el.id === 'forma-filter') { formaFiltro = el.value; render(); } // v1.70
   if (el.classList && el.classList.contains('fin-ck')) { // v1.65: Adimplente / Inadimplente na ficha
     const st = el.checked ? el.dataset.st : ''; el.disabled = true;
     try { await gravar('financeiroEscolas', { ids: [el.dataset.id], status: st }, st ? 'Status financeiro: ' + st + '.' : 'Status financeiro removido.'); }
