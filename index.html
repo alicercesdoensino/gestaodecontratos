@@ -399,6 +399,7 @@ footer{padding:8px 24px 12px}
 .slicer-itens{display:flex;flex-direction:column;gap:5px}.slicer-larga{flex:1 1 520px}.slicer-larga .slicer-itens{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr))}
 .ano-tabs{flex-wrap:wrap;margin:6px 0 10px}.ano-bloco{border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-top:6px}.ano-bloco h4{margin-top:12px}
 .fin-toggle{display:inline-flex;gap:4px;margin-right:8px}.fin-toggle label{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border:1px solid #e3e5dc;border-radius:999px;background:#fffcf7;cursor:pointer;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}.fin-toggle label.on.ok{background:var(--soft);color:var(--teal-dark);border-color:var(--teal)}.fin-toggle label.on.deal{background:#fdeedd;color:#b5621b;border-color:#f3b37c}.fin-toggle label.on.bad{background:#fbe8e5;color:#b3261e;border-color:#e8a29b}
+.tp-usuarios{display:flex;flex-wrap:wrap;gap:4px 14px}.tp-usuarios .check-field{font-size:13px;white-space:nowrap}#tp-tabela tr.inactive .tp-nome{color:var(--muted);text-decoration:line-through}
 </style>
   <script>
     /* ===== ENDEREÇO DA API (link /exec do Apps Script) ===== */
@@ -431,7 +432,7 @@ footer{padding:8px 24px 12px}
   <div class="shell">
     <header class="topbar"><button class="icon-button menu-button" id="menu-toggle" aria-label="Abrir menu">☰</button><span id="breadcrumb">Visão geral</span><div class="top-actions"><label class="global-search"><span aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Buscar escola ou código ELP…" aria-label="Buscar escola em todo o CRM"></label><button type="button" class="sino" id="sino" data-action="sino" aria-label="E-mails novos">🔔</button><button class="sync" data-action="refresh" id="sync-status" title="Atualizar dados da planilha" style="background:none">Tudo salvo</button><span class="date-label" id="date-label"></span><span class="avatar small" id="top-avatar"></span></div></header>
     <main id="main" tabindex="-1"></main>
-    <footer>ALICERCES · CRM <span>Versão da tela 1.73 · 17/12/2026</span></footer>
+    <footer>ALICERCES · CRM <span>Versão da tela 1.74 · 17/12/2026</span></footer>
   </div>
   <dialog id="detail-dialog" class="detail-dialog" aria-labelledby="detail-title"><div id="detail-content"></div></dialog>
   <dialog id="form-dialog" class="form-dialog" aria-labelledby="form-title"><div id="form-content"></div></dialog>
@@ -2268,6 +2269,7 @@ const optsContatos = id => contatosComEmail(id).map(c => `<option value="${esc(c
 /* v1.52: duração de cada tipo de reunião (Configurações › Agenda) */
 const DUR_REUNIAO_PADRAO = { 'apresentacao pedagogica': 45, 'reuniao comercial': 60, 'onboarding': 90, 'treinamento': 120, 'acompanhamento pedagogico': 75, 'renovacao': 60 };
 const semAcento = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const usuariosTipo = t => String(((D.config || {})['USUARIOS_REUNIAO_' + semAcento(t).toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40)] || {}).valor || '').split(/\s*,\s*/).filter(Boolean); // v1.74
 const chaveDuracao = t => 'DURACAO_REUNIAO_' + semAcento(t).toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
 function duracaoTipo(tipo) { const n = Number(String(((D.config || {})[chaveDuracao(tipo)] || {}).valor || '').replace(',', '.')); return n >= 5 && n <= 600 ? Math.round(n) : (DUR_REUNIAO_PADRAO[semAcento(tipo).toLowerCase().trim()] || 60); }
 const durTxt = m => m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}` : `${m} min`;
@@ -2292,8 +2294,9 @@ function specAgendar(idEscola) {
       if (escSel) escSel.onchange = () => { sel.innerHTML = escSel.value ? optsContatos(escSel.value) : '<option value="">Outra pessoa (digitar o e-mail)</option>'; sel.onchange(); };
       const tipoSel = f.querySelector('[name=TIPO_REUNIAO]'), durSel = f.querySelector('[name=DURACAO_MIN]');
       const porTipo = () => { durSel.innerHTML = optsDuracao(duracaoTipo(tipoSel.value)); };
-      porTipo();
-      tipoSel.addEventListener('change', () => { if (!f.dataset.durManual) { porTipo(); carregarSlots(f); } });
+      const respPorTipo = () => { const as = usuariosTipo(tipoSel.value).filter(id => [...resp.options].some(o => o.value === id)); if (!as.length || as.includes(resp.value)) return false; resp.value = as.includes(eu().id) ? eu().id : as[0]; return true; }; // v1.74
+      porTipo(); respPorTipo();
+      tipoSel.addEventListener('change', () => { const mudou = respPorTipo(); if (!f.dataset.durManual) porTipo(); if (mudou || !f.dataset.durManual) carregarSlots(f); });
       durSel.addEventListener('change', () => { f.dataset.durManual = '1'; carregarSlots(f); });
       const juntar = () => { const dt = f.querySelector('[name=DATA_AG]').value, h = f.querySelector('[name=HORA_AG]').value; f.querySelector('[name=INICIO]').value = dt && h ? dt + 'T' + h.slice(0, 5) : ''; desenharSlots(f); };
       const adiar = e => { if (e.target.closest && e.target.closest('.form-row.three')) setTimeout(juntar, 0); };
@@ -2811,11 +2814,18 @@ function configPage() {
   return heading('O QUE SUSTENTA O SISTEMA', 'Configurações', 'Ajuste parâmetros, listas e etapas sem mexer na planilha. Visível só para gestores.', btn('↻ Atualizar dados', 'refresh', 'secondary'))
     + `<div class="toolbar"><div class="segmented" role="tablist" aria-label="Seções das configurações">${abas.map(([k, l]) => `<button role="tab" data-action="cfg-aba" data-ref="${k}" class="${cfgAba === k ? 'active' : ''}" aria-selected="${cfgAba === k}">${l}</button>`).join('')}</div><span class="spacer"></span><small class="secondary-text">Planilha: <strong>${esc(D.planilha)}</strong> · servidor ${esc(D.versao)}</small></div>` + corpo;
 }
-function cfgAgenda() { // v1.52
-  const tipos = L('TIPO_REUNIAO');
-  return `<section class="panel"><div class="panel-head"><h2>Duração das reuniões por tipo</h2></div><div class="table-wrap"><table><thead><tr><th>TIPO DE REUNIÃO</th><th>DURAÇÃO (MINUTOS)</th><th></th></tr></thead><tbody>${tipos.map(t => { const temCfg = !!(D.config || {})[chaveDuracao(t)]; return `<tr><td><strong>${esc(t)}</strong></td><td><input type="number" class="cfg-dur" data-tipo="${esc(t)}" min="5" max="600" step="5" value="${duracaoTipo(t)}" aria-label="Duração de ${esc(t)} em minutos" style="width:110px"></td><td><small class="secondary-text">${durTxt(duracaoTipo(t))}${temCfg ? '' : ' · padrão do sistema'}</small></td></tr>`; }).join('')}</tbody></table></div>`
-    + `<div class="inline-actions">${btn('Salvar durações', 'cfg-dur-salvar')}</div>`
-    + `<p class="visual-tip">Agendando pelo CRM, a duração do tipo vem preenchida e pode ser trocada na hora; data e horário são livres (sem antecedência, intervalo ou janelas) e o sistema só avisa se houver conflito na agenda. Na página pública o cliente escolhe primeiro o tipo e vê só os horários em que cabe essa duração (lá valem os horários de atendimento, a antecedência e o intervalo de cada pessoa). Os tipos ficam em Listas › Tipo de reunião.</p></section>`;
+function cfgAgenda() { // v1.52 · v1.74: tipos editáveis + usuários associados
+  const itens = (D.listasTodas || []).filter(l => l.CATEGORIA === 'TIPO_REUNIAO').sort((a, b) => Number(a.ORDEM || 0) - Number(b.ORDEM || 0));
+  const us = ativos();
+  const linhaTipo = (it, nova) => { const t = nova ? '' : String(it.VALOR), at = nova || sim(it.ATIVO), sel = nova ? [] : usuariosTipo(t), min = nova ? 60 : duracaoTipo(t), temCfg = !nova && !!(D.config || {})[chaveDuracao(t)];
+    return `<tr class="tp-linha ${at ? '' : 'inactive'}" data-original="${esc(t)}"><td><input class="tp-nome" type="text" value="${esc(t)}" maxlength="60" placeholder="Nome do tipo" aria-label="Nome do tipo de reunião" style="width:100%;min-width:200px"></td>
+      <td><input type="number" class="tp-min" min="5" max="600" step="5" value="${min}" aria-label="Duração em minutos" style="width:90px"><br><small class="secondary-text">${nova ? '' : durTxt(min) + (temCfg ? '' : ' · padrão do sistema')}</small></td>
+      <td><div class="tp-usuarios">${us.map(u => `<label class="check-field"><input type="checkbox" class="tp-u" value="${esc(u.ID_USUARIO)}" ${sel.includes(u.ID_USUARIO) ? 'checked' : ''}> ${esc(u.NOME)}</label>`).join('')}</div></td>
+      <td><label class="check-field"><input type="checkbox" class="tp-ativo" ${at ? 'checked' : ''}> Ativo</label></td></tr>`; };
+  return `<section class="panel"><div class="panel-head"><h2>Tipos de reunião</h2>${btn('+ Novo tipo', 'cfg-tipo-novo', 'text')}</div><div class="table-wrap"><table id="tp-tabela"><thead><tr><th>TIPO DE REUNIÃO</th><th>DURAÇÃO (MIN)</th><th>USUÁRIOS ASSOCIADOS</th><th></th></tr></thead><tbody>${itens.map(it => linhaTipo(it)).join('')}</tbody></table></div>`
+    + `<template id="tp-modelo">${linhaTipo(null, true)}</template>`
+    + `<div class="inline-actions">${btn('Salvar tipos de reunião', 'cfg-tipos-salvar')}</div>`
+    + `<p class="visual-tip"><strong>Nome:</strong> ao renomear, as reuniões já registradas passam a mostrar o nome novo. <strong>Ativo:</strong> desmarcado, o tipo some das opções e da página pública, mas as reuniões antigas mantêm o tipo. <strong>Usuários associados:</strong> ao agendar pelo CRM, escolhendo o tipo, o campo "Com quem" já vem com a pessoa associada (você, se estiver entre elas); no link público de cada pessoa aparecem só os tipos associados a ela. Tipo sem ninguém marcado fica disponível para todos, como antes.</p></section>`;
 }
 function cfgParametros() {
   const linhas = (D.configTodas || []).slice().sort((a, b) => String(a.CHAVE).localeCompare(b.CHAVE));
@@ -3589,6 +3599,13 @@ addEventListener('click', async e => {
       case 'com-doc-enviar': { const arq = $('com-arq') && $('com-arq').files[0]; if (!arq) { toast('Escolha o arquivo.', true); break; } if (arq.size > 20 * 1024 * 1024) { toast('O arquivo passa de 20 MB.', true); break; } b.disabled = true; try { await enviarAnexo({ arq, tipo: $('com-tipo').value }, detailId, {}); } finally { b.disabled = false; } break; }
       case 'exp-sl': { const st = filtroExp[ref], v = b.dataset.val; if (st.has(v)) st.delete(v); else st.add(v); render(); break; } // v1.57
       case 'exp-sl-limpar': filtroExp[ref].clear(); render(); break;
+      case 'cfg-tipo-novo': { const tb = document.querySelector('#tp-tabela tbody'), m = document.getElementById('tp-modelo'); if (tb && m) { tb.insertAdjacentHTML('beforeend', m.innerHTML); tb.lastElementChild.querySelector('.tp-nome').focus(); } break; } // v1.74
+      case 'cfg-tipos-salvar': {
+        const itens = [...document.querySelectorAll('#tp-tabela .tp-linha')].map(tr => ({ original: tr.dataset.original || null, nome: tr.querySelector('.tp-nome').value.trim(), min: tr.querySelector('.tp-min').value, ativo: tr.querySelector('.tp-ativo').checked, usuarios: [...tr.querySelectorAll('.tp-u:checked')].map(x => x.value) })).filter(it => it.original || it.nome);
+        if (itens.some(it => !it.nome)) { toast('Todo tipo de reunião precisa de um nome.', true); break; }
+        if (itens.some(it => !(Number(it.min) >= 5 && Number(it.min) <= 600))) { toast('Use durações entre 5 e 600 minutos.', true); break; }
+        await configurar({ tipo: 'tiposReuniao', itens }, 'Tipos de reunião salvos.'); break;
+      }
       case 'cfg-dur-salvar': { const itens = [...document.querySelectorAll('.cfg-dur')].map(i => ({ tipo: i.dataset.tipo, min: i.value })); if (itens.some(i => !(Number(i.min) >= 5 && Number(i.min) <= 600))) { toast('Use durações entre 5 e 600 minutos.', true); break; } await configurar({ tipo: 'duracoesReuniao', itens }, 'Durações salvas.'); break; } // v1.52
       case 'exp-sel-limpar': selExp.clear(); render(); break; // v1.51
       case 'exp-lote': { const ids = [...selExp].filter(id => T('EXPEDICAO').some(x => x.ID_EXPEDICAO === id && !x.EXCLUIDO_EM && x.STATUS !== b.dataset.st)); if (!ids.length) { toast('Os selecionados já estão nesse status.'); break; } await gravar('statusExpedicaoLote', { ids, STATUS: b.dataset.st }, `${ids.length} pedido(s): ${b.dataset.st}.`); selExp.clear(); render(); break; }
