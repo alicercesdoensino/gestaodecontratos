@@ -401,6 +401,7 @@ footer{padding:8px 24px 12px}
 .fin-toggle{display:inline-flex;gap:4px;margin-right:8px}.fin-toggle label{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border:1px solid #e3e5dc;border-radius:999px;background:#fffcf7;cursor:pointer;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}.fin-toggle label.on.ok{background:var(--soft);color:var(--teal-dark);border-color:var(--teal)}.fin-toggle label.on.deal{background:#fdeedd;color:#b5621b;border-color:#f3b37c}.fin-toggle label.on.bad{background:#fbe8e5;color:#b3261e;border-color:#e8a29b}
 .tp-usuarios{display:flex;flex-wrap:wrap;gap:4px 14px}.tp-usuarios .check-field{font-size:13px;white-space:nowrap}#tp-tabela tr.inactive .tp-nome{color:var(--muted);text-decoration:line-through}
 .serie-box{border:1px solid var(--border);border-radius:12px;padding:10px 14px;margin:4px 0 12px}.serie-box[disabled]{opacity:.6}
+.exp-qtd input::placeholder{color:#a3aaa6;font-style:italic}.exp-qtd input:not(:placeholder-shown){font-weight:700;color:var(--teal-dark)}.exp-previsto{color:var(--muted)}
 </style>
   <script>
     /* ===== ENDEREÇO DA API (link /exec do Apps Script) ===== */
@@ -433,7 +434,7 @@ footer{padding:8px 24px 12px}
   <div class="shell">
     <header class="topbar"><button class="icon-button menu-button" id="menu-toggle" aria-label="Abrir menu">☰</button><span id="breadcrumb">Visão geral</span><div class="top-actions"><label class="global-search"><span aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Buscar escola ou código ELP…" aria-label="Buscar escola em todo o CRM"></label><button type="button" class="sino" id="sino" data-action="sino" aria-label="E-mails novos">🔔</button><button class="sync" data-action="refresh" id="sync-status" title="Atualizar dados da planilha" style="background:none">Tudo salvo</button><span class="date-label" id="date-label"></span><span class="avatar small" id="top-avatar"></span></div></header>
     <main id="main" tabindex="-1"></main>
-    <footer>ALICERCES · CRM <span>Versão da tela 1.78 · 21/12/2026</span></footer>
+    <footer>ALICERCES · CRM <span>Versão da tela 1.79 · 21/12/2026</span></footer>
   </div>
   <dialog id="detail-dialog" class="detail-dialog" aria-labelledby="detail-title"><div id="detail-content"></div></dialog>
   <dialog id="form-dialog" class="form-dialog" aria-labelledby="form-title"><div id="form-content"></div></dialog>
@@ -1066,7 +1067,7 @@ function limiteExp(x) {
   if (x.FORMA === 'Site') return x.DATA_CORTE ? somarUteis(x.DATA_CORTE, 7) : '';
   const dp = dia(x.DATA_PEDIDO); if (!dp) return '';
   const a = Number(dp.slice(0, 4)), md = dp.slice(5);
-  return md <= '11-30' && md >= '07-01' ? (a + 1) + '-01-05' : ''; // pedido de julho a 30/11 → sair até 05/01
+  return md <= '11-30' && md >= '07-01' ? (a + 1) + '-01-05' : somarUteis(dp, 7); // pedido de julho a 30/11 → sair até 05/01 · v1.79: fora disso, pedido + 7 dias úteis
 }
 const anoAlvoExp = () => { const h = hoje(); return Number(h.slice(0, 4)) + (Number(h.slice(5, 7)) >= 7 ? 1 : 0); };
 const ctrAtivo = c => c && !c.DATA_RESCISAO && !/rescis|rescind|encerr|cancel/i.test(String(c.STATUS || ''));
@@ -1079,9 +1080,9 @@ function faixaDoKit(k) {
   let m = t.match(/INFANTIL\s*(\d)/); if (m) return 'Infantil ' + m[1];
   m = t.match(/(?:INICIAIS|FINAIS)\s*(\d)/) || t.match(/\b(\d)\s*(?:O|º|°)?\s*ANO\b/); return m ? m[1] + 'º ano' : '';
 }
-function kitsExp(idEscola) {
+function kitsExp(idEscola, anoPedido) {
   const ks = T('KITS_CONTRATADOS').filter(k => k.ID_ESCOLA === idEscola); if (!ks.length) return [];
-  const alvo = anoAlvoExp(), anos = ks.map(k => Number(k.ANO_LETIVO) || 0);
+  const alvo = Number(anoPedido) || anoAlvoExp(), anos = ks.map(k => Number(k.ANO_LETIVO) || 0);
   const ano = anos.includes(alvo) ? alvo : Math.max(...anos.filter(a => a <= alvo), 0) || Math.max(...anos);
   return ks.filter(k => (Number(k.ANO_LETIVO) || 0) === ano);
 }
@@ -1110,7 +1111,18 @@ function acabPorFaixa(idEscola) {
     const a = /^Infantil [123]$/.test(f) ? 'Furado' : acabDoKit(k); if (a) (o[f] = o[f] || new Set()).add(a); });
   return o;
 }
-function contratadosPorFaixa(idEscola) { const o = {}; kitsExp(idEscola).forEach(k => { const f = faixaDoKit(k); if (f) o[f] = (o[f] || 0) + (Number(k.QUANTIDADE_CONTRATADA) || 0); }); return o; }
+function contratadosPorFaixa(idEscola, ano) { const o = {}; kitsExp(idEscola, ano).forEach(k => { const f = faixaDoKit(k); if (f) o[f] = (o[f] || 0) + (Number(k.QUANTIDADE_CONTRATADA) || 0); }); return o; }
+/* v1.79: previsto no aditivo do ano escolhido (só os kits daquele ano) — alunos e professores por faixa, para referência no pedido */
+function previstoAditivo(idEscola, ano, campo) { const o = {}; T('KITS_CONTRATADOS').filter(k => k.ID_ESCOLA === idEscola && Number(k.ANO_LETIVO) === Number(ano) && kitAtivo(k)).forEach(k => { const f = faixaDoKit(k); if (f) o[f] = (o[f] || 0) + (Number(k[campo]) || 0); }); Object.keys(o).forEach(f => { if (!o[f]) delete o[f]; }); return o; }
+const qtdJson = v => { try { return v ? (typeof v === 'string' ? JSON.parse(v) : v) : {}; } catch { return {}; } };
+const qtdsProfExp = x => qtdJson(x.QTD_PROFESSORES), qtdsAmoExp = x => qtdJson(x.QTD_AMOSTRAS);
+const somaQ = o => Object.values(o || {}).reduce((a, n) => a + (Number(n) || 0), 0);
+const PERIODOS_EXP = { '1B': '1º bimestre', '2B': '2º bimestre', '3B': '3º bimestre', '4B': '4º bimestre', '1S': '1º semestre', '2S': '2º semestre' };
+const modExp = forma => /bimestral/i.test(String(forma || '')) ? 'bimestral' : 'semestral'; // semestral e site = 2 envios por ano
+const periodosDe = forma => modExp(forma) === 'bimestral' ? ['1B', '2B', '3B', '4B'] : ['1S', '2S'];
+const primeiroEnvio = p => p === '1B' || p === '1S';
+const finExp = e => { const s = (e && e.STATUS_FINANCEIRO) || 'Não informado'; return badge(s, { Adimplente: 'teal', Inadimplente: 'red', Acordo: 'orange' }[s] || ''); };
+const faixasTitulo = o => FAIXAS_EXP.filter(f => Number(o[f]) > 0).map(f => f + ': ' + o[f]).join(' · ');
 const qtdsExp = x => { try { return x.QUANTIDADES ? (typeof x.QUANTIDADES === 'string' ? JSON.parse(x.QUANTIDADES) : x.QUANTIDADES) : {}; } catch { return {}; } };
 const ACAB_COR = { Encadernado: 'teal', Furado: 'orange', Mesclado: 'purple' };
 const acabBadge = a => a ? badge(a, ACAB_COR[a]) : '<span class="secondary-text">—</span>';
@@ -1124,16 +1136,25 @@ function pedidosExp(extra) {
     const c = ctrExp(x); x.chave = c ? String(c.CHAVE || '') : ''; x.formaCom = (c && c.FORMA_COMERCIALIZACAO) || x.FORMA;
     x.acab = acabamentoExp(x.ID_ESCOLA);
     const qp = qtdsExp(x), temQ = Object.values(qp).some(n => Number(n) > 0); // v1.57: faixas do pedido (ou do contrato, se o pedido não tem quantidades)
-    x.faixasQ = temQ ? qp : contratadosPorFaixa(x.ID_ESCOLA); x.faixasEst = !temQ; x.acabFx = acabPorFaixa(x.ID_ESCOLA);
+    x.faixasQ = temQ ? qp : contratadosPorFaixa(x.ID_ESCOLA, x.ANO_LETIVO); x.faixasEst = !temQ; x.acabFx = acabPorFaixa(x.ID_ESCOLA);
+    // v1.79: professores e doação/amostras (pedido antigo sem esses blocos = 0); total da remessa = soma dos 3 blocos, faixa a faixa
+    x.mod = modExp(x.formaCom); x.periodo = x.PERIODO_REMESSA || (x.mod === 'bimestral' ? '1B' : '1S');
+    x.profQ = qtdsProfExp(x); x.amoQ = qtdsAmoExp(x); x.remessaQ = {};
+    FAIXAS_EXP.forEach(f => { const t = (Number(x.faixasQ[f]) || 0) + (Number(x.profQ[f]) || 0) + (Number(x.amoQ[f]) || 0); if (t) x.remessaQ[f] = t; });
+    x.totalRemessa = somaQ(x.remessaQ);
     x.alunos = Number(x.TOTAL_ALUNOS) || 0; x.alunosEst = false;
-    if (!x.alunos) { x.alunos = Object.values(contratadosPorFaixa(x.ID_ESCOLA)).reduce((a, b) => a + b, 0); x.alunosEst = x.alunos > 0; }
+    if (!x.alunos) x.alunos = somaQ(qtdsExp(x));
+    if (!x.alunos) { x.alunos = Object.values(contratadosPorFaixa(x.ID_ESCOLA, x.ANO_LETIVO)).reduce((a, b) => a + b, 0); x.alunosEst = x.alunos > 0; }
     x.grande = x.alunos > lim; x.peso = x.grande ? 1 / capG : 1 / capP;
     x.limite = limiteExp(x); x.refData = dia(x.FORMA === 'Site' ? x.DATA_CORTE : x.DATA_PEDIDO) || '9999';
   });
-  // fila única: em expedição primeiro; depois pela data do pedido (boleto) ou de corte (site). Site só sai depois do corte.
+  // fila única: em expedição primeiro; depois pelo PRAZO OBRIGATÓRIO de saída (v1.79: revenda = 05/01 ou pedido + 7 úteis; site = corte + 7 úteis), empate pela data do pedido/corte (FIFO). Site só sai depois do corte.
   const pend = rs.filter(x => x.STATUS !== 'Enviado').sort((a, b) => (a.STATUS === 'Em expedição' ? 0 : 1) - (b.STATUS === 'Em expedição' ? 0 : 1)
     || (a.STATUS === 'Em expedição' ? String(a.INICIADO_EM).localeCompare(String(b.INICIADO_EM)) : 0)
-    || a.refData.localeCompare(b.refData) || String(a.ENTROU_EM).localeCompare(String(b.ENTROU_EM)) || String(a.ID_EXPEDICAO).localeCompare(String(b.ID_EXPEDICAO)));
+    || String(a.limite || '9999').localeCompare(String(b.limite || '9999')) || a.refData.localeCompare(b.refData) || String(a.ENTROU_EM).localeCompare(String(b.ENTROU_EM)) || String(a.ID_EXPEDICAO).localeCompare(String(b.ID_EXPEDICAO)));
+  // v1.79: conflito FIFO × prazo — pedido de revenda que ficou à frente de outro pedido de revenda feito antes dele (não muda a ordem; só sinaliza)
+  const rev = pend.filter(x => x.STATUS === 'Não iniciado' && x.FORMA !== 'Site');
+  rev.forEach((x, i) => { const mais = rev.slice(i + 1).filter(y => dia(y.DATA_PEDIDO) && dia(x.DATA_PEDIDO) && dia(y.DATA_PEDIDO) < dia(x.DATA_PEDIDO)); x.furaFila = mais.length; x.furaFilaNomes = mais.slice(0, 3).map(y => y.esc.NOME_ESCOLA); });
   let pos = 0; pend.forEach(x => { if (x.STATUS === 'Não iniciado') x.pos = ++pos; });
   const ini = inicioExp(); let d = new Date((ini > h ? ini : h) + 'T12:00:00'); while (!diaUtil(d)) d.setDate(d.getDate() + 1);
   let resto = pend.filter(x => x.refData !== '9999' || x.FORMA !== 'Site'), guarda = 0;
@@ -1172,33 +1193,35 @@ const alunosTxt = x => x.alunos ? `${x.alunosEst ? '~' : ''}${x.alunos} alunos` 
 function cardExp(x) {
   const prox = x.STATUS === 'Não iniciado' ? ['Em expedição', 'Iniciar expedição ›'] : x.STATUS === 'Em expedição' ? ['Enviado', 'Marcar enviado ✓'] : null;
   return `<article class="lead-card exp-card" style="border-top:4px solid ${EXP_COR[x.urg]}"><div class="card-head"><div><h3>${escolaBtn(x.esc)}</h3><p class="location">ELP ${esc(x.esc.CODIGO_ELP || '—')}${x.chave ? ' · ' + esc(x.chave) : ''}${x.esc.UF ? ' · ' + esc(x.esc.UF) : ''}</p></div>${x.pos ? `<span class="pill" title="Posição na fila">nº ${x.pos}</span>` : ''}</div>`
-    + `<div class="exp-tags">${badge(x.formaCom || x.FORMA, x.FORMA === 'Site' ? 'orange' : 'teal')}${x.acab ? acabBadge(x.acab) : ''}${badge(alunosTxt(x), x.grande ? 'red' : '')}${(c => c.n ? badge('📦 ' + caixasTxt(c.n, c.incerto), '') : '')(caixasExp(x))}</div>`
+    + `<div class="exp-tags">${badge(x.formaCom || x.FORMA, x.FORMA === 'Site' ? 'orange' : 'teal')}${badge(PERIODOS_EXP[x.periodo] || '', '')}${x.acab ? acabBadge(x.acab) : ''}${finExp(x.esc)}</div>`
+    + `<div class="exp-tags">${badge(alunosTxt(x), x.grande ? 'red' : '')}${x.totalRemessa ? `<span title="${esc(faixasTitulo(x.remessaQ))}">${badge('Remessa ' + (x.faixasEst ? '~' : '') + x.totalRemessa, '')}</span>` : ''}${(c => c.n ? `<span title="${esc(c.det.join(' · '))}">${badge('📦 ' + caixasTxt(c.n, c.incerto), '')}</span>` : '')(caixasExp(x))}</div>`
     + `<div class="exp-tags">${badge(x.FORMA === 'Site' ? 'Corte ' + ddmm(x.DATA_CORTE) : 'Pedido ' + ddmm(x.DATA_PEDIDO), '')}${badge(x.PRE_VENDA ? 'Pré-venda ' + x.PRE_VENDA : 'Sem pré-venda', '')}</div>`
     + `<div class="card-bottom"><strong class="exp-prazo exp-${x.urg}">${esc(x.prazoTxt)}</strong><span class="card-acoes"><button type="button" class="icon-button" data-action="exp-editar" data-ref="${esc(x.ID_EXPEDICAO)}" title="Editar pedido" aria-label="Editar pedido">✎</button>${prox ? `<button type="button" class="button secondary exp-btn" data-action="exp-status" data-ref="${esc(x.ID_EXPEDICAO)}" data-st="${prox[0]}">${prox[1]}</button>` : ''}</span></div>`
-    + (x.limite && x.STATUS !== 'Enviado' ? `<p class="exp-obrig">${x.FORMA === 'Site' ? 'Site: corte + 7 dias úteis' : 'Pedido até 30/11'} · tem que sair da editora até ${ddmm(x.limite)}</p>` : '')
-    + (x.alerta ? `<p class="exp-alerta">A previsão pela fila passa de ${ddmm(x.limite)}</p>` : '') + `</article>`;
+    + (x.limite && x.STATUS !== 'Enviado' ? `<p class="exp-obrig">${x.FORMA === 'Site' ? 'Site: corte + 7 dias úteis' : /-01-05$/.test(x.limite) ? 'Pedido até 30/11' : 'Pedido + 7 dias úteis'} · tem que sair da editora até ${ddmm(x.limite)}</p>` : '')
+    + (x.alerta ? `<p class="exp-alerta">A previsão pela fila passa de ${ddmm(x.limite)}</p>` : '')
+    + (x.furaFila ? `<p class="exp-alerta" title="${esc(x.furaFilaNomes.join(', '))}">⚠ Pelo prazo, ficou à frente de ${x.furaFila} pedido(s) de revenda feitos antes — validar</p>` : '') + `</article>`;
 }
 /* v1.59: caixas (24 × 50 × 34 cm) — quantos materiais de aluno cabem em cada caixa, por faixa e acabamento (dados da expedição, 14/12/2026) */
 const CAIXA_M3 = 0.24 * 0.50 * 0.34;
-function capCaixa(f, acab) {
-  const m = f.match(/^Infantil (\d)$/), n = m ? 0 : parseInt(f, 10), enc = acab === 'Encadernado';
-  if (m) return { 1: 25, 2: 18, 3: 14 }[m[1]] || (enc ? 28 : 26); // Infantil 4 e 5: furado 26 / encadernado 28
-  if (n >= 1 && n <= 3) return enc ? 14 : 7;
-  if (n === 4 || n === 5) return 12;
-  if (n >= 6 && n <= 9) return enc ? 14 : 7;
-  return 0;
-}
+/* v1.79: capacidade por faixa, acabamento, modalidade (bimestral × semestral/site) e envio — parâmetros em Configurações › 📦 Expedição */
+const CAIXAS_PADRAO = { EI1: { bF: 10, bE: 10, sF: 10, sE: 10 }, EIN: { bF: 14, bE: 14, sF: 14, sE: 14 }, F13: { bF: 7, bE: 14, sF: 3, sE: 7 }, F45: { bF: 12, bE: 12, sF: 6, sE: 6 }, F69: { bF: 7, bE: 14, sF: 3, sE: 7 } };
+const CAIXAS_ROT = { EI1: 'Educação Infantil — 1º envio (1º bimestre / 1º semestre)', EIN: 'Educação Infantil — demais envios', F13: '1º ao 3º ano (EF1)', F45: '4º e 5º ano (EF1)', F69: '6º ao 9º ano (EF2)' };
+function caixasCfg() { let c = {}; try { c = JSON.parse(((D && D.config.EXPEDICAO_CAIXAS) || {}).valor || '{}'); } catch {} const o = {}; Object.keys(CAIXAS_PADRAO).forEach(k => { o[k] = { ...CAIXAS_PADRAO[k], ...(c[k] || {}) }; }); return o; }
+function grupoCaixa(f, periodo) { if (/^Infantil/.test(f)) return primeiroEnvio(periodo) ? 'EI1' : 'EIN'; const n = parseInt(f, 10); return n >= 1 && n <= 3 ? 'F13' : n === 4 || n === 5 ? 'F45' : n >= 6 && n <= 9 ? 'F69' : ''; }
+function capCaixa(f, acab, mod, periodo) { const g = grupoCaixa(f, periodo || '1B'); if (!g) return 0; return Number(caixasCfg()[g][(mod === 'semestral' ? 's' : 'b') + (acab === 'Encadernado' ? 'E' : 'F')]) || 0; }
 /** Caixas de um pedido: soma, faixa a faixa, quantidade ÷ capacidade (pelo acabamento do contrato) e arredonda para cima por escola.
  *  Faixa sem acabamento conhecido (ou com os dois) conta como furado — cabe menos, então a previsão não fica curta. */
-function caixasExp(x) {
-  let fr = 0, incerto = !!x.faixasEst;
-  Object.entries(x.faixasQ || {}).forEach(([f, q]) => {
+function caixasExp(x) { // v1.79: por faixa = (alunos + professores + amostras) ÷ capacidade, arredondado para cima; total = soma das faixas
+  let n = 0, incerto = !!x.faixasEst || !/bimestral|semestral|site/i.test(String(x.formaCom || ''));
+  const det = [];
+  Object.entries(x.remessaQ || x.faixasQ || {}).forEach(([f, q]) => {
     q = Number(q) || 0; if (!q) return;
-    const s = (x.acabFx || {})[f], acab = /^Infantil [123]$/.test(f) ? 'Furado' : s && s.size === 1 ? [...s][0] : 'Furado';
-    if (!/^Infantil [123]$/.test(f) && !(s && s.size === 1)) incerto = true;
-    const cap = capCaixa(f, acab); if (cap) fr += q / cap;
+    const s = (x.acabFx || {})[f], acab = /^Infantil/.test(f) ? 'Furado' : s && s.size === 1 ? [...s][0] : 'Furado';
+    if (!/^Infantil/.test(f) && !(s && s.size === 1)) incerto = true;
+    const cap = capCaixa(f, acab, x.mod || modExp(x.formaCom), x.periodo || '1B'); if (!cap) return;
+    const c = Math.ceil(q / cap - 1e-9); n += c; det.push(`${f}: ${q} ÷ ${cap} = ${c}`);
   });
-  return { n: Math.ceil(fr - 1e-9), incerto };
+  return { n, incerto, det };
 }
 const caixasTxt = (n, inc) => `${inc ? '~' : ''}${n} caixa${n === 1 ? '' : 's'}`;
 function somaCaixas(l) { let n = 0, inc = false; l.forEach(x => { const c = caixasExp(x); n += c.n; inc = inc || c.incerto; }); return { n, inc, m3: n * CAIXA_M3 }; }
@@ -1213,7 +1236,7 @@ function expedicaoPage() {
   const formas = [...new Set(todos.map(x => x.formaCom).filter(Boolean))].sort();
   const seg = (v, t) => `<button data-action="exp-visao" data-ref="${v}" class="${visaoExp === v ? 'active' : ''}" aria-pressed="${visaoExp === v}">${t}</button>`;
   const toolbar = `<div class="toolbar"><input id="page-search" type="search" value="${esc(query)}" placeholder="Buscar escola, código ELP, chave ou pré-venda" aria-label="Filtrar"><select id="exp-forma-filter" aria-label="Forma de comercialização"><option value="">Todas as formas</option>${formas.map(f => `<option ${formaExp === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select>${filtroRegiao()}<span class="spacer"></span><div class="segmented" aria-label="Visualização">${seg('fila', '▥ Fila')}${seg('lista', '☰ Lista')}${seg('cortes', '✂ Cortes programados')}</div></div>`;
-  const legenda = `<p class="visual-tip exp-legenda"><span><i style="background:#c0392b"></i>Prazo vencido / não cumpre</span><span><i style="background:var(--orange)"></i>Prazo em até 3 dias úteis</span><span><i style="background:var(--teal)"></i>No prazo</span> · Envios a partir de ${data(inicioExp())} · Capacidade: ${capP} escolas/dia de até ${limiteAlunos()} alunos ou ${capG}/dia acima disso (mescladas no mesmo dia) · Ordem: data do pedido (boleto) ou de corte (site) · Boleto com pedido até 30/11 sai até 05/01 · Site: corte + 7 dias úteis · sem fins de semana e feriados nacionais${carnavalFeriado() ? ' (Carnaval conta)' : ''} · “~” = alunos do contrato (pedido sem quantidades) · 📦 Caixas de 24×50×34 cm (0,04 m³), pela capacidade de cada faixa e acabamento; faixa sem acabamento definido conta como furado (cabe menos)</p>`;
+  const legenda = `<p class="visual-tip exp-legenda"><span><i style="background:#c0392b"></i>Prazo vencido / não cumpre</span><span><i style="background:var(--orange)"></i>Prazo em até 3 dias úteis</span><span><i style="background:var(--teal)"></i>No prazo</span> · Envios a partir de ${data(inicioExp())} · Capacidade: ${capP} escolas/dia de até ${limiteAlunos()} alunos ou ${capG}/dia acima disso (mescladas no mesmo dia) · Ordem: prazo obrigatório de saída, numa fila só (revenda: pedido até 30/11 sai até 05/01, depois disso pedido + 7 dias úteis; site: corte + 7 dias úteis); empate pela data do pedido · Caixas: (alunos + professores + amostras) ÷ capacidade, por faixa · sem fins de semana e feriados nacionais${carnavalFeriado() ? ' (Carnaval conta)' : ''} · “~” = alunos do contrato (pedido sem quantidades) · 📦 Caixas de 24×50×34 cm (0,04 m³), pela capacidade de cada faixa e acabamento; faixa sem acabamento definido conta como furado (cabe menos)</p>`;
   let corpo;
   if (visaoExp === 'cortes') corpo = cortesExp(todos);
   else if (visaoExp === 'lista') {
@@ -1222,11 +1245,11 @@ function expedicaoPage() {
     listaExpAtual = l;
     const todasSel = l.length && l.every(x => selExp.has(x.ID_EXPEDICAO));
     let diaAnt = '';
-    corpo = legenda + barraSelExp(todos) + `<section class="panel table-wrap"><table class="exp-tab"><thead><tr><th><input type="checkbox" id="exp-sel-todas" ${todasSel ? 'checked' : ''} aria-label="Selecionar todos"></th><th>CÓD. ELP</th><th>CHAVE</th><th>STATUS</th><th>NOME FANTASIA</th><th>UF</th><th>FORMA DE COMERCIALIZAÇÃO</th><th>ACABAMENTO</th><th>ALUNOS</th><th>CAIXAS</th><th>PRÉ-VENDA</th><th>PEDIDO / CORTE</th><th>PREVISÃO DE SAÍDA</th><th>PRAZO OBRIGATÓRIO</th><th></th></tr></thead><tbody>${l.map(x => {
+    corpo = legenda + barraSelExp(todos) + `<section class="panel table-wrap"><table class="exp-tab"><thead><tr><th><input type="checkbox" id="exp-sel-todas" ${todasSel ? 'checked' : ''} aria-label="Selecionar todos"></th><th>CÓD. ELP</th><th>CHAVE</th><th>STATUS</th><th>NOME FANTASIA</th><th>UF</th><th>FORMA DE COMERCIALIZAÇÃO</th><th>PERÍODO</th><th>STATUS FINANCEIRO</th><th>ACABAMENTO</th><th>ALUNOS</th><th>TOTAL DA REMESSA</th><th>CAIXAS</th><th>PRÉ-VENDA</th><th>PEDIDO / CORTE</th><th>PREVISÃO DE SAÍDA</th><th>PRAZO OBRIGATÓRIO</th><th></th></tr></thead><tbody>${l.map(x => {
       const novoDia = x.STATUS !== 'Enviado' && x.prev && x.prev !== diaAnt; if (novoDia) diaAnt = x.prev;
       const doDia = novoDia ? l.filter(y => y.STATUS !== 'Enviado' && y.prev === x.prev) : null;
-      return (novoDia ? `<tr class="exp-dia"><td colspan="15">Saída prevista ${data(x.prev)} · ${doDia.length} escola(s) · ${doDia.reduce((a, y) => a + (y.alunos || 0), 0)} alunos · 📦 ${(c => caixasTxt(c.n, c.inc) + ' (' + c.m3.toFixed(2).replace('.', ',') + ' m³)')(somaCaixas(doDia))}</td></tr>` : '')
-        + `<tr class="${selExp.has(x.ID_EXPEDICAO) ? 'exp-sel' : ''}"><td><input type="checkbox" class="exp-sel-ck" data-ref="${esc(x.ID_EXPEDICAO)}" ${selExp.has(x.ID_EXPEDICAO) ? 'checked' : ''} aria-label="Selecionar ${esc(x.esc.NOME_ESCOLA)}"></td><td>${esc(x.esc.CODIGO_ELP || '—')}</td><td>${x.chave ? `<code>${esc(x.chave)}</code>` : '—'}</td><td><select class="exp-st-sel exp-st-${EXP_ST.indexOf(x.STATUS)}" data-ref="${esc(x.ID_EXPEDICAO)}" aria-label="Status de ${esc(x.esc.NOME_ESCOLA)}">${EXP_ST.map(s => `<option ${s === x.STATUS ? 'selected' : ''}>${s}</option>`).join('')}</select></td><td>${escolaBtn(x.esc)}</td><td>${esc(x.esc.UF || '—')}</td><td>${badge(x.formaCom || x.FORMA, x.FORMA === 'Site' ? 'orange' : 'teal')}</td><td>${acabBadge(x.acab)}</td><td><strong class="${x.grande ? 'exp-venc' : ''}">${x.alunos ? (x.alunosEst ? '~' : '') + x.alunos : '—'}</strong>${x.alunosFx != null ? `<small class="secondary-text">${x.faixasEst ? '~' : ''}${x.alunosFx} nas faixas filtradas</small>` : ''}</td><td>${(c => c.n ? `<strong>${caixasTxt(c.n, c.incerto)}</strong>` : '—')(caixasExp(x))}</td><td><input class="exp-pv" data-ref="${esc(x.ID_EXPEDICAO)}" value="${esc(x.PRE_VENDA || '')}" placeholder="nº" maxlength="60" aria-label="Pré-venda de ${esc(x.esc.NOME_ESCOLA)}"></td><td>${x.FORMA === 'Site' ? 'Corte ' + ddmm(x.DATA_CORTE) : 'Pedido ' + ddmm(x.DATA_PEDIDO)}</td><td><strong class="exp-prazo exp-${x.urg}">${esc(x.prazoTxt)}</strong>${x.pos ? `<small class="secondary-text">nº ${x.pos} na fila</small>` : ''}</td><td>${x.limite ? `<strong class="${x.alerta || x.urg === 'venc' ? 'exp-venc' : ''}">${data(x.limite)}</strong>` : '<span class="secondary-text">—</span>'}</td><td><button type="button" class="icon-button" data-action="exp-editar" data-ref="${esc(x.ID_EXPEDICAO)}" title="Editar pedido" aria-label="Editar pedido">✎</button></td></tr>`;
+      return (novoDia ? `<tr class="exp-dia"><td colspan="18">Saída prevista ${data(x.prev)} · ${doDia.length} escola(s) · ${doDia.reduce((a, y) => a + (y.alunos || 0), 0)} alunos · 📦 ${(c => caixasTxt(c.n, c.inc) + ' (' + c.m3.toFixed(2).replace('.', ',') + ' m³)')(somaCaixas(doDia))}</td></tr>` : '')
+        + `<tr class="${selExp.has(x.ID_EXPEDICAO) ? 'exp-sel' : ''}"><td><input type="checkbox" class="exp-sel-ck" data-ref="${esc(x.ID_EXPEDICAO)}" ${selExp.has(x.ID_EXPEDICAO) ? 'checked' : ''} aria-label="Selecionar ${esc(x.esc.NOME_ESCOLA)}"></td><td>${esc(x.esc.CODIGO_ELP || '—')}</td><td>${x.chave ? `<code>${esc(x.chave)}</code>` : '—'}</td><td><select class="exp-st-sel exp-st-${EXP_ST.indexOf(x.STATUS)}" data-ref="${esc(x.ID_EXPEDICAO)}" aria-label="Status de ${esc(x.esc.NOME_ESCOLA)}">${EXP_ST.map(s => `<option ${s === x.STATUS ? 'selected' : ''}>${s}</option>`).join('')}</select></td><td>${escolaBtn(x.esc)}</td><td>${esc(x.esc.UF || '—')}</td><td>${badge(x.formaCom || x.FORMA, x.FORMA === 'Site' ? 'orange' : 'teal')}</td><td>${badge(PERIODOS_EXP[x.periodo] || '—', '')}</td><td>${finExp(x.esc)}</td><td>${acabBadge(x.acab)}</td><td title="${esc(faixasTitulo(x.faixasQ))}"><strong class="${x.grande ? 'exp-venc' : ''}">${x.alunos ? (x.alunosEst ? '~' : '') + x.alunos : '—'}</strong>${x.alunosFx != null ? `<small class="secondary-text">${x.faixasEst ? '~' : ''}${x.alunosFx} nas faixas filtradas</small>` : ''}</td><td title="${esc(faixasTitulo(x.remessaQ))}">${x.totalRemessa ? `<strong>${x.faixasEst ? '~' : ''}${x.totalRemessa}</strong>${somaQ(x.profQ) || somaQ(x.amoQ) ? `<small class="secondary-text">+${somaQ(x.profQ)} prof. · +${somaQ(x.amoQ)} amostras</small>` : ''}` : '—'}</td><td title="${esc(caixasExp(x).det.join(' · '))}">${(c => c.n ? `<strong>${caixasTxt(c.n, c.incerto)}</strong>` : '—')(caixasExp(x))}${x.furaFila ? `<small class="exp-venc" title="${esc(x.furaFilaNomes.join(', '))}">⚠ à frente de ${x.furaFila} pedido(s) mais antigo(s)</small>` : ''}</td><td><input class="exp-pv" data-ref="${esc(x.ID_EXPEDICAO)}" value="${esc(x.PRE_VENDA || '')}" placeholder="nº" maxlength="60" aria-label="Pré-venda de ${esc(x.esc.NOME_ESCOLA)}"></td><td>${x.FORMA === 'Site' ? 'Corte ' + ddmm(x.DATA_CORTE) : 'Pedido ' + ddmm(x.DATA_PEDIDO)}</td><td><strong class="exp-prazo exp-${x.urg}">${esc(x.prazoTxt)}</strong>${x.pos ? `<small class="secondary-text">nº ${x.pos} na fila</small>` : ''}</td><td>${x.limite ? `<strong class="${x.alerta || x.urg === 'venc' ? 'exp-venc' : ''}">${data(x.limite)}</strong>` : '<span class="secondary-text">—</span>'}</td><td><button type="button" class="icon-button" data-action="exp-editar" data-ref="${esc(x.ID_EXPEDICAO)}" title="Editar pedido" aria-label="Editar pedido">✎</button></td></tr>`;
     }).join('')}</tbody></table>${!l.length ? vazio('Nenhum pedido encontrado.') : ''}</section>`;
   } else {
     const col = (st, lista) => `<section class="kanban-column"><div class="kanban-heading"><span><i class="stage-dot"></i>${st}</span><span>${badge(lista.length, '')} ${badge(lista.reduce((a, x) => a + (x.alunos || 0), 0) + ' alunos', '')}</span></div>${lista.map(cardExp).join('')}${!lista.length ? vazio(st === 'Enviado' ? 'Os pedidos enviados<br>aparecem aqui.' : 'Nenhum pedido aqui.') : ''}</section>`;
@@ -1266,6 +1289,8 @@ function cortesExp(todos) {
     + (fora ? `<div class="notice">${fora} escola(s) já têm data de corte no contrato mas ainda não estão na fila. ${btn('Trazer para a fila', 'exp-sync', 'orange')}</div>` : '')
     + `<section class="panel table-wrap"><table><thead><tr><th>ESCOLA</th><th>UF</th><th>CHAVE</th><th>DATA DE CORTE</th><th>PRAZO (CORTE + 7 ÚTEIS)</th><th>SITUAÇÃO</th><th></th></tr></thead><tbody>${linhas.map(l => l.html).join('')}</tbody></table>${!linhas.length ? vazio('Nenhuma escola de site com contrato vigente.') : ''}</section>`;
 }
+/* v1.79: bloco de quantidades por faixa (alunos, professores, doação/amostras) — mesma estrutura nos três */
+const blocoQtdExp = (pre, titulo, valores, idTot) => `<fieldset class="exp-qtd"><legend>${titulo}</legend><div class="exp-qtd-grid">${FAIXAS_EXP.map((fx, i) => `<label>${fx}<input type="number" min="0" step="1" name="${pre}_${i}" value="${esc(valores[fx] || '')}" inputmode="numeric"></label>`).join('')}</div><p class="exp-qtd-tot">Total: <strong id="${idTot}">0</strong></p></fieldset>`;
 /** Formulário "+ Adicionar pedido" (e edição). A escola é encontrada pelo código ELP, nome ou chave. */
 function formPedidoExp(x = {}) {
   const novo = !x.ID_EXPEDICAO, escs = T('ESCOLAS').filter(e => !e.EXCLUIDO_EM).sort((a, b) => String(a.NOME_ESCOLA).localeCompare(String(b.NOME_ESCOLA)));
@@ -1279,15 +1304,20 @@ function formPedidoExp(x = {}) {
     + `<div id="exp-info" class="exp-info"></div>`
     + lista('Forma', 'FORMA', ['Boleto', 'Site'].map(f => `<option ${f === forma0 ? 'selected' : ''}>${f}</option>`).join(''), true)
     + linha(`<div data-exp-forma="Boleto">${campo('Data do pedido', 'DATA_PEDIDO', 'date', dia(x.DATA_PEDIDO) || (novo ? hoje() : ''))}</div><div data-exp-forma="Site">${campo('Data de corte do site', 'DATA_CORTE', 'date', dia(x.DATA_CORTE))}</div>`, campo('Nº da pré-venda <small class="secondary-text">(opcional)</small>', 'PRE_VENDA', 'text', x.PRE_VENDA || '', false, 'maxlength="60" placeholder="Ex.: 2050"'))
-    + `<fieldset class="exp-qtd"><legend>Quantidade do pedido por faixa (alunos)</legend><div class="exp-qtd-grid">${FAIXAS_EXP.map((fx, i) => `<label>${fx}<input type="number" min="0" step="1" name="Q_${i}" value="${esc(qtdsExp(x)[fx] || '')}" inputmode="numeric"></label>`).join('')}</div><p class="exp-qtd-tot">Total: <strong id="exp-qtd-tot">0</strong> alunos <span id="exp-qtd-cap" class="secondary-text"></span></p></fieldset>`
+    + linha(lista('Ano letivo do aditivo', 'ANO_LETIVO', `<option value="${esc(x.ANO_LETIVO || anoAlvoExp())}">${esc(x.ANO_LETIVO || anoAlvoExp())}</option>`), lista('Período da remessa', 'PERIODO_REMESSA', `<option value="${esc(x.PERIODO_REMESSA || '')}">${esc(PERIODOS_EXP[x.PERIODO_REMESSA] || '—')}</option>`))
+    + `<p class="visual-tip" id="exp-aditivo" style="margin-top:-6px"></p>`
+    + blocoQtdExp('Q', 'Bloco 1 · Materiais dos alunos', qtdsExp(x), 'exp-qtd-tot')
+    + blocoQtdExp('P', 'Bloco 2 · Materiais dos professores', qtdsProfExp(x), 'exp-qtd-totp')
+    + blocoQtdExp('A', 'Bloco 3 · Doação / amostras', qtdsAmoExp(x), 'exp-qtd-tota')
+    + `<div class="exp-prev"><span>Total da remessa · caixas estimadas</span><strong id="exp-remessa">—</strong></div><p class="secondary-text" id="exp-cx-det" style="margin:-4px 0 10px"></p><span id="exp-qtd-cap" class="secondary-text"></span>`
     + `<div class="exp-prev"><span>Previsão de saída pela fila</span><strong id="exp-prev">—</strong></div><p class="visual-tip" id="exp-regra"></p>`
     + texto('Observação para a expedição', 'OBSERVACAO', x.OBSERVACAO || '')
     + (novo ? '' : `<div class="inline-actions" style="margin-top:0">${btn('Excluir pedido', 'exp-excluir', 'danger', `type="button" data-ref="${esc(x.ID_EXPEDICAO)}"`)}</div>`),
     async v => {
       const e = novo ? acharEscola(v.ESCOLA_BUSCA) : e0;
       if (!e) throw new Error('Escola não encontrada. Digite o código ELP, o nome ou a chave e escolha na lista.');
-      const qs = {}; FAIXAS_EXP.forEach((fx, i) => { const n = String(v['Q_' + i] || '').trim(); if (n !== '') qs[fx] = n; });
-      const reg = { QUANTIDADES: qs, FORMA: v.FORMA, DATA_PEDIDO: v.DATA_PEDIDO || '', DATA_CORTE: v.DATA_CORTE || '', PRE_VENDA: v.PRE_VENDA || '', OBSERVACAO: v.OBSERVACAO || '' };
+      const bloco = pre => { const o = {}; FAIXAS_EXP.forEach((fx, i) => { const n = String(v[pre + '_' + i] || '').trim(); if (n !== '') o[fx] = n; }); return o; };
+      const reg = { QUANTIDADES: bloco('Q'), QTD_PROFESSORES: bloco('P'), QTD_AMOSTRAS: bloco('A'), ANO_LETIVO: v.ANO_LETIVO || '', PERIODO_REMESSA: v.PERIODO_REMESSA || '', FORMA: v.FORMA, DATA_PEDIDO: v.DATA_PEDIDO || '', DATA_CORTE: v.DATA_CORTE || '', PRE_VENDA: v.PRE_VENDA || '', OBSERVACAO: v.OBSERVACAO || '' };
       await gravar('salvarExpedicao', novo ? { ID_ESCOLA: e.ID_ESCOLA, ...reg } : { ID_EXPEDICAO: x.ID_EXPEDICAO, ...reg }, novo ? 'Pedido incluído na fila (Não iniciado).' : 'Pedido atualizado.');
     }, novo ? 'Adicionar à fila' : 'Salvar');
   const f = $('active-form');
@@ -1298,9 +1328,24 @@ function formPedidoExp(x = {}) {
     const e = novo ? acharEscola(f.ESCOLA_BUSCA.value) : e0, c = e && ctrDe(e.ID_ESCOLA);
     $('exp-info').innerHTML = e ? `<span>Chave: <b>${esc((c && c.CHAVE) || '—')}</b></span><span>UF: <b>${esc(e.UF || '—')}</b> · ${esc(regiaoDe(e.UF))}</span><span>Forma no contrato: <b>${esc((c && c.FORMA_COMERCIALIZACAO) || '—')}</b></span><span>1º pedido (contrato): <b>${c && c.DATA_PRIMEIRO_PEDIDO ? data(c.DATA_PRIMEIRO_PEDIDO) : '—'}</b></span>` : '';
     $('exp-info').hidden = !e;
-    const cont = e ? contratadosPorFaixa(e.ID_ESCOLA) : {}; let tot = 0;
-    FAIXAS_EXP.forEach((fx, i) => { const inp = f['Q_' + i]; inp.placeholder = cont[fx] ? 'contrato: ' + cont[fx] : ''; tot += Number(inp.value) || 0; });
-    $('exp-qtd-tot').textContent = tot; $('exp-qtd-cap').textContent = tot ? (tot > limiteAlunos() ? `· acima de ${limiteAlunos()}: ${cfgNum('EXPEDICAO_ESCOLAS_DIA_ACIMA_LIMITE', 3)} escolas/dia` : `· até ${limiteAlunos()}: ${cfgNum('EXPEDICAO_ESCOLAS_DIA_ATE_LIMITE', 7)} escolas/dia`) : '· sem quantidades, usa os alunos do contrato';
+    // v1.79: ano letivo (anos do card do cliente) e período da remessa (pela modalidade); prévia do aditivo como referência
+    const anoSel = f.ANO_LETIVO, perSel = f.PERIODO_REMESSA;
+    if (e && c) { const anos = anosDoContrato(c).length ? anosDoContrato(c) : [anoAlvoExp()], cur = Number(anoSel.value) || Number(x.ANO_LETIVO) || anoAlvoExp(), alvo = anos.includes(cur) ? cur : (anos.includes(anoAlvoExp()) ? anoAlvoExp() : anos[anos.length - 1]);
+      const htmlA = anos.map(a => `<option value="${a}" ${a === alvo ? 'selected' : ''}>${a}</option>`).join(''); if (anoSel.dataset.h !== htmlA) { anoSel.innerHTML = htmlA; anoSel.dataset.h = htmlA; }
+      const ps = periodosDe(c.FORMA_COMERCIALIZACAO), pcur = perSel.value || x.PERIODO_REMESSA || ps[0], htmlP = ps.map(p => `<option value="${p}" ${p === (ps.includes(pcur) ? pcur : ps[0]) ? 'selected' : ''}>${PERIODOS_EXP[p]}</option>`).join('');
+      if (perSel.dataset.h !== htmlP) { perSel.innerHTML = htmlP; perSel.dataset.h = htmlP; } }
+    const ano = Number(anoSel.value) || anoAlvoExp();
+    const prevA = e ? previstoAditivo(e.ID_ESCOLA, ano, 'QUANTIDADE_CONTRATADA') : {}, prevP = e ? previstoAditivo(e.ID_ESCOLA, ano, 'QUANTIDADE_PROFESSOR') : {};
+    $('exp-aditivo').innerHTML = e ? (somaQ(prevA) || somaQ(prevP) ? `<span class="exp-previsto">Previsto no aditivo ${ano}: <b>${somaQ(prevA)}</b> alunos · <b>${somaQ(prevP)}</b> professores</span> — só referência (em cinza nos campos); preencha as quantidades que realmente vão ser expedidas.` : `Sem kits de ${ano} cadastrados para esta escola: sem prévia do aditivo.`) : '';
+    const totB = (pre, prev) => { let t = 0; FAIXAS_EXP.forEach((fx, i) => { const inp = f[pre + '_' + i]; if (prev) inp.placeholder = prev[fx] ? String(prev[fx]) : ''; t += Number(inp.value) || 0; }); return t; };
+    const tot = totB('Q', prevA), totP = totB('P', prevP), totA = totB('A', null);
+    $('exp-qtd-tot').textContent = tot; $('exp-qtd-totp').textContent = totP; $('exp-qtd-tota').textContent = totA;
+    if (e) { const bl = pre => { const o = {}; FAIXAS_EXP.forEach((fx, i) => { const n = Number(f[pre + '_' + i].value) || 0; if (n) o[fx] = n; }); return o; };
+      const vx = { ID_ESCOLA: e.ID_ESCOLA, ANO_LETIVO: ano, QUANTIDADES: bl('Q'), QTD_PROFESSORES: bl('P'), QTD_AMOSTRAS: bl('A'), PERIODO_REMESSA: perSel.value, FORMA: f.FORMA.value };
+      const formaC = (c && c.FORMA_COMERCIALIZACAO) || vx.FORMA, rq = {}; FAIXAS_EXP.forEach(fx => { const t = (vx.QUANTIDADES[fx] || 0) + (vx.QTD_PROFESSORES[fx] || 0) + (vx.QTD_AMOSTRAS[fx] || 0); if (t) rq[fx] = t; });
+      const cx = caixasExp({ remessaQ: rq, acabFx: acabPorFaixa(e.ID_ESCOLA), formaCom: formaC, mod: modExp(formaC), periodo: perSel.value || periodosDe(formaC)[0] });
+      $('exp-remessa').textContent = somaQ(rq) ? `${somaQ(rq)} materiais · 📦 ${caixasTxt(cx.n, cx.incerto)}` : '—';
+      $('exp-cx-det').textContent = cx.det.length ? `${modExp(formaC) === 'bimestral' ? 'Remessa bimestral' : 'Remessa semestral'} · ${PERIODOS_EXP[perSel.value] || ''} · ${cx.det.join(' · ')}` : ''; } $('exp-qtd-cap').textContent = tot ? (tot > limiteAlunos() ? `· acima de ${limiteAlunos()}: ${cfgNum('EXPEDICAO_ESCOLAS_DIA_ACIMA_LIMITE', 3)} escolas/dia` : `· até ${limiteAlunos()}: ${cfgNum('EXPEDICAO_ESCOLAS_DIA_ATE_LIMITE', 7)} escolas/dia`) : '· sem quantidades, usa os alunos do contrato';
     let prev = '—';
     if (e && (forma === 'Boleto' ? f.DATA_PEDIDO.value : f.DATA_CORTE.value)) {
       const vir = { ...x, ID_EXPEDICAO: x.ID_EXPEDICAO || 'EXP-NOVO', ID_ESCOLA: e.ID_ESCOLA, ID_CONTRATO: x.ID_CONTRATO || (c && c.ID_CONTRATO) || '', FORMA: forma, DATA_PEDIDO: forma === 'Boleto' ? f.DATA_PEDIDO.value : '', DATA_CORTE: forma === 'Site' ? f.DATA_CORTE.value : '', STATUS: x.STATUS || 'Não iniciado', ENTROU_EM: x.ENTROU_EM || '9999', TOTAL_ALUNOS: tot || '' };
@@ -2868,10 +2913,16 @@ async function configurar(d, msg) {
 }
 function configPage() {
   if (!eu().gestor) return heading('ACESSO RESTRITO', 'Configurações', 'Esta área é exclusiva para gestores.');
-  const abas = [['parametros', 'Parâmetros'], ['listas', 'Listas'], ['etapas', 'Etapas dos checklists'], ['depara', 'De-para de segmentos'], ['agenda', '📅 Agenda'], ['modelos', '✉️ Modelos de e-mail'], ['lixeira', `🗑 Lixeira (${naLixeira().length})`]];
-  const corpo = cfgAba === 'agenda' ? cfgAgenda() : cfgAba === 'modelos' ? cfgModelos() : cfgAba === 'listas' ? cfgListas() : cfgAba === 'etapas' ? cfgEtapas() : cfgAba === 'depara' ? cfgDepara() : cfgAba === 'lixeira' ? cfgLixeira() : cfgParametros();
+  const abas = [['parametros', 'Parâmetros'], ['listas', 'Listas'], ['etapas', 'Etapas dos checklists'], ['depara', 'De-para de segmentos'], ['agenda', '📅 Agenda'], ['expedicao', '📦 Expedição'], ['modelos', '✉️ Modelos de e-mail'], ['lixeira', `🗑 Lixeira (${naLixeira().length})`]];
+  const corpo = cfgAba === 'expedicao' ? cfgExpedicao() : cfgAba === 'agenda' ? cfgAgenda() : cfgAba === 'modelos' ? cfgModelos() : cfgAba === 'listas' ? cfgListas() : cfgAba === 'etapas' ? cfgEtapas() : cfgAba === 'depara' ? cfgDepara() : cfgAba === 'lixeira' ? cfgLixeira() : cfgParametros();
   return heading('O QUE SUSTENTA O SISTEMA', 'Configurações', 'Ajuste parâmetros, listas e etapas sem mexer na planilha. Visível só para gestores.', btn('↻ Atualizar dados', 'refresh', 'secondary'))
     + `<div class="toolbar"><div class="segmented" role="tablist" aria-label="Seções das configurações">${abas.map(([k, l]) => `<button role="tab" data-action="cfg-aba" data-ref="${k}" class="${cfgAba === k ? 'active' : ''}" aria-selected="${cfgAba === k}">${l}</button>`).join('')}</div><span class="spacer"></span><small class="secondary-text">Planilha: <strong>${esc(D.planilha)}</strong> · servidor ${esc(D.versao)}</small></div>` + corpo;
+}
+function cfgExpedicao() { // v1.79: capacidade das caixas (24 × 50 × 34 cm), quantos materiais cabem por caixa
+  const c = caixasCfg(), col = [['bF', 'Bimestral · furado'], ['bE', 'Bimestral · encadernado'], ['sF', 'Semestral/site · furado'], ['sE', 'Semestral/site · encadernado']];
+  return `<section class="panel"><h2>Capacidade das caixas</h2><div class="table-wrap"><table id="cx-tabela"><thead><tr><th>SEGMENTO</th>${col.map(([, l]) => `<th>${l.toUpperCase()}</th>`).join('')}</tr></thead><tbody>${Object.keys(CAIXAS_PADRAO).map(k => `<tr data-g="${k}"><td><strong>${esc(CAIXAS_ROT[k])}</strong></td>${col.map(([ck]) => `<td><input type="number" class="cx-in" data-k="${ck}" min="1" max="200" step="1" value="${esc(c[k][ck])}" style="width:80px" aria-label="${esc(CAIXAS_ROT[k])} ${ck}"><br><small class="secondary-text">padrão ${CAIXAS_PADRAO[k][ck]}</small></td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+    + `<div class="inline-actions">${btn('Salvar capacidades', 'cfg-caixas-salvar')}</div>`
+    + `<p class="visual-tip">Quantos materiais cabem numa caixa, por segmento e acabamento. <strong>Bimestral</strong> = Revenda – Bimestral (4 envios por ano); <strong>Semestral/site</strong> = Revenda – Semestral e Site (2 envios; no Fundamental cabe metade, porque vão dois bimestres juntos, arredondado para baixo). <strong>Educação Infantil:</strong> a maleta vale para o semestre — 10 por caixa no 1º envio (1º bimestre ou 1º semestre) e 14 nos demais. Na fila, as caixas de cada faixa = (alunos + professores + amostras) ÷ capacidade, arredondado para cima; o pedido soma as faixas.</p></section>`;
 }
 function cfgAgenda() { // v1.52 · v1.74: tipos editáveis + usuários associados
   const itens = (D.listasTodas || []).filter(l => l.CATEGORIA === 'TIPO_REUNIAO').sort((a, b) => Number(a.ORDEM || 0) - Number(b.ORDEM || 0));
@@ -3659,6 +3710,12 @@ addEventListener('click', async e => {
       case 'com-doc-enviar': { const arq = $('com-arq') && $('com-arq').files[0]; if (!arq) { toast('Escolha o arquivo.', true); break; } if (arq.size > 20 * 1024 * 1024) { toast('O arquivo passa de 20 MB.', true); break; } b.disabled = true; try { await enviarAnexo({ arq, tipo: $('com-tipo').value }, detailId, {}); } finally { b.disabled = false; } break; }
       case 'exp-sl': { const st = filtroExp[ref], v = b.dataset.val; if (st.has(v)) st.delete(v); else st.add(v); render(); break; } // v1.57
       case 'exp-sl-limpar': filtroExp[ref].clear(); render(); break;
+      case 'cfg-caixas-salvar': { // v1.79
+        const caixas = {}; let ruim = false;
+        document.querySelectorAll('#cx-tabela tr[data-g]').forEach(tr => { caixas[tr.dataset.g] = {}; tr.querySelectorAll('.cx-in').forEach(i => { const n = Number(i.value); if (!(n >= 1 && n <= 200 && Math.floor(n) === n)) ruim = true; caixas[tr.dataset.g][i.dataset.k] = n; }); });
+        if (ruim) { toast('Use números inteiros de 1 a 200.', true); break; }
+        await configurar({ tipo: 'caixasExpedicao', caixas }, 'Capacidades das caixas salvas.'); break;
+      }
       case 'cfg-tipo-novo': { const tb = document.querySelector('#tp-tabela tbody'), m = document.getElementById('tp-modelo'); if (tb && m) { tb.insertAdjacentHTML('beforeend', m.innerHTML); tb.lastElementChild.querySelector('.tp-nome').focus(); } break; } // v1.74
       case 'cfg-tipos-salvar': {
         const itens = [...document.querySelectorAll('#tp-tabela .tp-linha')].map(tr => ({ original: tr.dataset.original || null, nome: tr.querySelector('.tp-nome').value.trim(), min: tr.querySelector('.tp-min').value, ativo: tr.querySelector('.tp-ativo').checked, publico: tr.querySelector('.tp-pub').value, usuarios: [...tr.querySelectorAll('.tp-u:checked')].map(x => x.value) })).filter(it => it.original || it.nome);
