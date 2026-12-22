@@ -400,6 +400,7 @@ footer{padding:8px 24px 12px}
 .ano-tabs{flex-wrap:wrap;margin:6px 0 10px}.ano-bloco{border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-top:6px}.ano-bloco h4{margin-top:12px}
 .fin-toggle{display:inline-flex;gap:4px;margin-right:8px}.fin-toggle label{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border:1px solid #e3e5dc;border-radius:999px;background:#fffcf7;cursor:pointer;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}.fin-toggle label.on.ok{background:var(--soft);color:var(--teal-dark);border-color:var(--teal)}.fin-toggle label.on.deal{background:#fdeedd;color:#b5621b;border-color:#f3b37c}.fin-toggle label.on.bad{background:#fbe8e5;color:#b3261e;border-color:#e8a29b}
 .tp-usuarios{display:flex;flex-wrap:wrap;gap:4px 14px}.tp-usuarios .check-field{font-size:13px;white-space:nowrap}#tp-tabela tr.inactive .tp-nome{color:var(--muted);text-decoration:line-through}
+.serie-box{border:1px solid var(--border);border-radius:12px;padding:10px 14px;margin:4px 0 12px}.serie-box[disabled]{opacity:.6}
 </style>
   <script>
     /* ===== ENDEREÇO DA API (link /exec do Apps Script) ===== */
@@ -432,7 +433,7 @@ footer{padding:8px 24px 12px}
   <div class="shell">
     <header class="topbar"><button class="icon-button menu-button" id="menu-toggle" aria-label="Abrir menu">☰</button><span id="breadcrumb">Visão geral</span><div class="top-actions"><label class="global-search"><span aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Buscar escola ou código ELP…" aria-label="Buscar escola em todo o CRM"></label><button type="button" class="sino" id="sino" data-action="sino" aria-label="E-mails novos">🔔</button><button class="sync" data-action="refresh" id="sync-status" title="Atualizar dados da planilha" style="background:none">Tudo salvo</button><span class="date-label" id="date-label"></span><span class="avatar small" id="top-avatar"></span></div></header>
     <main id="main" tabindex="-1"></main>
-    <footer>ALICERCES · CRM <span>Versão da tela 1.76 · 21/12/2026</span></footer>
+    <footer>ALICERCES · CRM <span>Versão da tela 1.77 · 21/12/2026</span></footer>
   </div>
   <dialog id="detail-dialog" class="detail-dialog" aria-labelledby="detail-title"><div id="detail-content"></div></dialog>
   <dialog id="form-dialog" class="form-dialog" aria-labelledby="form-title"><div id="form-content"></div></dialog>
@@ -2276,6 +2277,31 @@ const chaveDuracao = t => 'DURACAO_REUNIAO_' + semAcento(t).toUpperCase().replac
 function duracaoTipo(tipo) { const n = Number(String(((D.config || {})[chaveDuracao(tipo)] || {}).valor || '').replace(',', '.')); return n >= 5 && n <= 600 ? Math.round(n) : (DUR_REUNIAO_PADRAO[semAcento(tipo).toLowerCase().trim()] || 60); }
 const durTxt = m => m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}` : `${m} min`;
 function optsDuracao(sel) { const vs = [15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 210, 240, 300, 360]; if (sel && !vs.includes(sel)) vs.push(sel); return vs.sort((a, b) => a - b).map(m => `<option value="${m}" ${m === sel ? 'selected' : ''}>${durTxt(m)}</option>`).join(''); }
+/* v1.77: série de reuniões (ex.: assessoria mensal na 1ª segunda do mês às 9h) — mesma conta do servidor */
+const SERIE_PASSO = { mensal: 1, bimestral: 2, trimestral: 3, semestral: 6 };
+const DIAS_SEMANA_TXT = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+function serieDatas(s) {
+  const per = s.periodicidade, dow = Number(s.diaSemana), ord = Number(s.ordinal), n = Math.min(52, Math.max(0, Number(s.ocorrencias) || 0));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s.aPartirDe || '') || !n || !(dow >= 0)) return [];
+  const p = s.aPartirDe.split('-').map(Number), base = Date.UTC(p[0], p[1] - 1, p[2]), fmt = t => new Date(t).toISOString().slice(0, 10), DIA = 864e5, out = [];
+  if (per === 'semanal') { let t = base; while (new Date(t).getUTCDay() !== dow) t += DIA; for (let i = 0; i < n; i++) out.push(fmt(t + i * 7 * DIA)); return out; }
+  if (!SERIE_PASSO[per]) return [];
+  const nth = (y, m) => { const f = new Date(Date.UTC(y, m, 1)), yy = f.getUTCFullYear(), mm = f.getUTCMonth();
+    if (ord > 0) return Date.UTC(yy, mm, 1 + ((dow - f.getUTCDay() + 7) % 7) + (ord - 1) * 7);
+    const u = new Date(Date.UTC(yy, mm + 1, 0)); return Date.UTC(yy, mm, u.getUTCDate() - ((u.getUTCDay() - dow + 7) % 7)); };
+  let m0 = p[1] - 1; while (nth(p[0], m0) < base) m0++;
+  for (let k = 0; k < n; k++) out.push(fmt(nth(p[0], m0 + k * SERIE_PASSO[per])));
+  return out;
+}
+function camposSerie() {
+  return `<fieldset class="serie-box"><label class="check-field"><input type="checkbox" name="REPETIR" data-bool data-repetir> <strong>Repetir (agendar em série)</strong> <small class="secondary-text">ex.: assessoria mensal na 1ª segunda-feira do mês às 9h</small></label>
+    <div data-serie hidden><div class="form-row three">${lista('Periodicidade', 'S_PER', [['mensal', 'Mensal'], ['semanal', 'Semanal'], ['bimestral', 'Bimestral'], ['trimestral', 'Trimestral'], ['semestral', 'Semestral']].map(([v, l]) => `<option value="${v}">${l}</option>`).join(''))}
+      ${lista('Na', 'S_ORD', [['1', '1ª'], ['2', '2ª'], ['3', '3ª'], ['4', '4ª'], ['-1', 'Última']].map(([v, l]) => `<option value="${v}">${l}</option>`).join(''))}
+      ${lista('Dia da semana', 'S_DOW', DIAS_SEMANA_TXT.map((d, i) => `<option value="${i}" ${i === 1 ? 'selected' : ''}>${d}</option>`).join(''))}</div>
+      <div class="form-row three">${campo('Quantidade de encontros', 'S_N', 'number', 12, false, 'min="1" max="52"')}</div>
+      <p class="visual-tip" style="margin-top:0">Use <strong>Data</strong> como "a partir de" e <strong>Horário</strong> como o horário de todos os encontros. O cliente recebe <strong>um convite só</strong> (evento recorrente no Google) e cada encontro vira uma reunião no CRM, para registrar ata e desfecho.</p>
+      <div data-serie-prev class="secondary-text"></div></div></fieldset>`;
+}
 function specAgendar(idEscola) {
   const e = escola(idEscola), cons = consultoresAgenda();
   const padrao = cons.some(u => u.ID_USUARIO === eu().id) ? eu().id : cons[0].ID_USUARIO;
@@ -2287,7 +2313,8 @@ function specAgendar(idEscola) {
       + linha(campo('Nome', 'CONTATO_NOME', 'text', c0 ? c0.NOME : ''), campo('E-mail (recebe o convite)', 'CONTATO_EMAIL', 'email', c0 ? c0.EMAIL : '', true))
       + campo('Outros convidados (opcional)', 'CONVIDADOS', 'text', '', false, 'placeholder="e-mails separados por vírgula"')
       + `<div class="form-row three">${campo('Data', 'DATA_AG', 'date', '', true)}${campo('Horário', 'HORA_AG', 'time', '', true, 'step="300"')}${lista('Duração', 'DURACAO_MIN', '', true)}</div><input type="hidden" name="INICIO" value="">`
-      + `<div class="field">Sugestões de horários livres <small class="secondary-text">(opcional — clique para preencher; você pode escolher qualquer data e horário)</small><div class="slots" data-slots><p class="visual-tip">Carregando horários livres…</p></div></div>`
+      + camposSerie()
+      + `<div class="field" data-sugestoes>Sugestões de horários livres <small class="secondary-text">(opcional — clique para preencher; você pode escolher qualquer data e horário)</small><div class="slots" data-slots><p class="visual-tip">Carregando horários livres…</p></div></div>`
       + texto('Observações (vão na descrição do evento)', 'OBSERVACOES')
       + `<p class="visual-tip">O evento é criado no Google Agenda com link do Meet, e o participante recebe o convite por e-mail. ${btn('📝 Registrar reunião realizada (sem convite, com ata) →', 'reuniao-manual', 'text', 'type="button"')}</p>`,
     depois: f => {
@@ -2305,8 +2332,32 @@ function specAgendar(idEscola) {
       f.addEventListener('input', adiar); f.addEventListener('change', adiar);
       resp.onchange = () => { delete f.dataset.dia; carregarSlots(f); };
       carregarSlots(f);
+      // v1.77: série
+      const rep = f.querySelector('[data-repetir]'), box = f.querySelector('[data-serie]'), prev = f.querySelector('[data-serie-prev]'), sug = f.querySelector('[data-sugestoes]');
+      const val = n => (f.querySelector(`[name=${n}]`) || {}).value;
+      const prever = () => {
+        const on = rep.checked; box.hidden = !on; box.style.display = on ? '' : 'none'; if (sug) sug.style.display = on ? 'none' : '';
+        f.querySelector('[name=S_ORD]').closest('.field').style.visibility = val('S_PER') === 'semanal' ? 'hidden' : '';
+        f.querySelector('[name=DATA_AG]').closest('.field').firstChild.textContent = on ? 'A partir de *' : 'Data *';
+        if (!on) return;
+        const ds = serieDatas({ periodicidade: val('S_PER'), ordinal: val('S_ORD'), diaSemana: val('S_DOW'), ocorrencias: val('S_N'), aPartirDe: val('DATA_AG') });
+        prev.innerHTML = ds.length ? `<strong>${ds.length} encontro(s)${val('HORA_AG') ? ' às ' + esc(val('HORA_AG')) : ''}:</strong> ${ds.map(d => esc(data(d))).join(' · ')}` : 'Preencha a data "a partir de" para ver as datas.';
+      };
+      const adiarP = () => setTimeout(prever, 0); f.addEventListener('input', adiarP); f.addEventListener('change', adiarP); f.addEventListener('focusout', adiarP);
+      const marcarAssessoria = () => { if (/assessoria/i.test(tipoSel.value) && !rep.checked) { rep.checked = true; prever(); } };
+      tipoSel.addEventListener('change', marcarAssessoria); marcarAssessoria();
     },
     onSubmit: async v => {
+      if (v.REPETIR) { // v1.77: série
+        if (!v.DATA_AG || !v.HORA_AG) throw new Error('Informe a data "a partir de" e o horário.');
+        const SERIE = { periodicidade: v.S_PER, ordinal: v.S_ORD, diaSemana: v.S_DOW, ocorrencias: v.S_N, aPartirDe: v.DATA_AG, hora: String(v.HORA_AG).slice(0, 5) };
+        const ds = serieDatas(SERIE); if (!ds.length) throw new Error('Confira a periodicidade e a quantidade de encontros.');
+        const dadosS = { ID_ESCOLA: (e && e.ID_ESCOLA) || v.ID_ESCOLA, RESPONSAVEL: v.RESPONSAVEL, TIPO_REUNIAO: v.TIPO_REUNIAO, CONTATO_NOME: v.CONTATO_NOME, CONTATO_EMAIL: v.CONTATO_EMAIL, CONVIDADOS: v.CONVIDADOS, DURACAO_MIN: v.DURACAO_MIN, OBSERVACOES: v.OBSERVACOES, SERIE };
+        const okS = `${ds.length} encontros agendados (${data(ds[0])} a ${data(ds[ds.length - 1])}, ${String(v.HORA_AG).slice(0, 5)}). Convite enviado para ${v.CONTATO_EMAIL}.`;
+        try { await gravar('agendarSerie', dadosS, okS); }
+        catch (err) { if (err.codigo !== 'CONFLITO_AGENDA' || !confirm(err.message)) throw err; await gravar('agendarSerie', { ...dadosS, CONFIRMAR_CONFLITO: true }, okS); }
+        limparSlotsCache(v.RESPONSAVEL); return;
+      }
       v.INICIO = v.DATA_AG && v.HORA_AG ? v.DATA_AG + 'T' + String(v.HORA_AG).slice(0, 5) : '';
       if (!v.INICIO) throw new Error('Escolha a data e o horário.');
       const idE = (e && e.ID_ESCOLA) || v.ID_ESCOLA;
