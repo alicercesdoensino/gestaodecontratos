@@ -433,7 +433,7 @@ footer{padding:8px 24px 12px}
   <div class="shell">
     <header class="topbar"><button class="icon-button menu-button" id="menu-toggle" aria-label="Abrir menu">☰</button><span id="breadcrumb">Visão geral</span><div class="top-actions"><label class="global-search"><span aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Buscar escola ou código ELP…" aria-label="Buscar escola em todo o CRM"></label><button type="button" class="sino" id="sino" data-action="sino" aria-label="E-mails novos">🔔</button><button class="sync" data-action="refresh" id="sync-status" title="Atualizar dados da planilha" style="background:none">Tudo salvo</button><span class="date-label" id="date-label"></span><span class="avatar small" id="top-avatar"></span></div></header>
     <main id="main" tabindex="-1"></main>
-    <footer>ALICERCES · CRM <span>Versão da tela 1.77 · 21/12/2026</span></footer>
+    <footer>ALICERCES · CRM <span>Versão da tela 1.78 · 21/12/2026</span></footer>
   </div>
   <dialog id="detail-dialog" class="detail-dialog" aria-labelledby="detail-title"><div id="detail-content"></div></dialog>
   <dialog id="form-dialog" class="form-dialog" aria-labelledby="form-title"><div id="form-content"></div></dialog>
@@ -1353,15 +1353,21 @@ function clientesPage() {
   }).sort((a, b) => String(a.NOME_ESCOLA).localeCompare(b.NOME_ESCOLA, 'pt-BR'));
   const procs = new Map(base.map(e => [e.ID_ESCOLA, processoCli(e)]));
   const passaC = p => !etapaComFiltro || etapaComFiltro === (etapaComFiltro === 'SEM' ? p.etapaC : p.procC + '|' + p.etapaC);
-  const passaP = p => !etapaPedFiltro || etapaPedFiltro === p.etapaP;
-  const lista = base.filter(e => { const p = procs.get(e.ID_ESCOLA); return passaC(p) && passaP(p); });
+  // v1.78: filtro pela etapa pedagógica e pela atividade (subitem) em que a escola parou — igual ao da etapa comercial
+  const pedAno = pedAnoAtual(), pedComp = pedMesAtual(), etsPed = PED_FLUXO().filter(et => et.base !== 'prospeccao');
+  const pedPos = (e, et) => { if (!pedAplica(et, e, pedAno)) return null; const ck = pedChecks(e.ID_ESCOLA, et, pedAno, pedComp), pend = et.checks.find(k => !ck[k[0]]); return pend ? pend[0] : 'OK'; };
+  const passaP = (p, e) => { if (!etapaPedFiltro) return true; if (!etapaPedFiltro.startsWith('ET|')) return etapaPedFiltro === p.etapaP;
+    const [, etId, item] = etapaPedFiltro.split('|'), et = etsPed.find(x => x.etapa === etId); return !!et && pedPos(e, et) === item; };
+  const lista = base.filter(e => { const p = procs.get(e.ID_ESCOLA); return passaC(p) && passaP(p, e); });
   // contagens de cada opção consideram os outros filtros
-  const paraC = base.map(e => procs.get(e.ID_ESCOLA)).filter(passaP), paraP = base.map(e => procs.get(e.ID_ESCOLA)).filter(passaC);
+  const paraC = base.filter(e => passaP(procs.get(e.ID_ESCOLA), e)).map(e => procs.get(e.ID_ESCOLA)), baseP = base.filter(e => passaC(procs.get(e.ID_ESCOLA))), paraP = baseP.map(e => procs.get(e.ID_ESCOLA));
   const contaC = v => paraC.filter(p => v === 'SEM' ? p.etapaC === 'SEM' : p.procC + '|' + p.etapaC === v).length, contaP = v => paraP.filter(p => p.etapaP === v).length;
   const opt = (v, rot, n, sel) => `<option value="${esc(v)}" ${sel === v ? 'selected' : ''}>${esc(rot)} (${n})</option>`;
   const optsRen = colunasProc('RENOVACAO', paraC.filter(p => p.procC === 'REN'), 'etapaC').concat('Concluído'), optsCom = colunasProc('COMERCIAL', paraC.filter(p => p.procC === 'COM'), 'etapaC').concat('Concluído');
   const filtroEtapas = `<select id="etapa-com-filter" aria-label="Etapa comercial"><option value="">Etapa comercial: todas</option><optgroup label="Renovação">${optsRen.map(v => opt('REN|' + v, v, contaC('REN|' + v), etapaComFiltro)).join('')}</optgroup><optgroup label="Contratação (cliente novo)">${optsCom.map(v => opt('COM|' + v, v, contaC('COM|' + v), etapaComFiltro)).join('')}</optgroup>${opt('SEM', 'Sem processo comercial aberto', contaC('SEM'), etapaComFiltro)}</select>`
-    + `<select id="etapa-ped-filter" aria-label="Pedagógico"><option value="">Pedagógico: todas</option>${opt('ATENDIDA', 'Atendidas pelo pedagógico', contaP('ATENDIDA'), etapaPedFiltro)}${opt('SEM', 'Aguardando liberação do pedagógico', contaP('SEM'), etapaPedFiltro)}</select>`;
+    + `<select id="etapa-ped-filter" aria-label="Etapa pedagógica"><option value="">Etapa pedagógica: todas</option>${opt('ATENDIDA', 'Atendidas pelo pedagógico', contaP('ATENDIDA'), etapaPedFiltro)}${opt('SEM', 'Aguardando liberação do pedagógico', contaP('SEM'), etapaPedFiltro)}`
+    + etsPed.map(et => { const pos = baseP.map(e => pedPos(e, et)); const n = v => pos.filter(x => x === v).length;
+        return `<optgroup label="${esc(et.n + ' · ' + et.titulo + (et.mensal ? ' (' + mesTxt(pedComp) + ')' : ''))}">${et.checks.map(([k, r]) => opt(`ET|${et.etapa}|${k}`, 'Falta: ' + r, n(k), etapaPedFiltro)).join('')}${opt(`ET|${et.etapa}|OK`, 'Concluída', n('OK'), etapaPedFiltro)}</optgroup>`; }).join('') + `</select>`;
   const baseSemOrigem = origemFiltro ? clientes().filter(e => naRegiao(e) && (!owner || T('ANOS_LETIVOS').some(a => a.ID_ESCOLA === e.ID_ESCOLA && (a.RESPONSAVEL_COMERCIAL === owner || a.RESPONSAVEL_PEDAGOGICO === owner)))) : base;
   const contaO = v => baseSemOrigem.filter(e => passaOrigem(e, v)).length;
   const filtroOrigem = `<select id="origem-filter" aria-label="Origem do cliente"><option value="">Origem: todas</option><optgroup label="Ganhos da prospecção">${opt('GANHO', 'Ganhos: todos', contaO('GANHO'), origemFiltro)}${opt('GANHO_AND', 'Ganhos: em contratação', contaO('GANHO_AND'), origemFiltro)}${opt('GANHO_OK', 'Ganhos: contratação concluída', contaO('GANHO_OK'), origemFiltro)}</optgroup>${opt('CARTEIRA', 'Carteira (importados)', contaO('CARTEIRA'), origemFiltro)}</select>`;
