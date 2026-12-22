@@ -435,7 +435,7 @@ footer{padding:8px 24px 12px}
   <div class="shell">
     <header class="topbar"><button class="icon-button menu-button" id="menu-toggle" aria-label="Abrir menu">☰</button><span id="breadcrumb">Visão geral</span><div class="top-actions"><label class="global-search"><span aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Buscar escola ou código ELP…" aria-label="Buscar escola em todo o CRM"></label><button type="button" class="sino" id="sino" data-action="sino" aria-label="E-mails novos">🔔</button><button class="sync" data-action="refresh" id="sync-status" title="Atualizar dados da planilha" style="background:none">Tudo salvo</button><span class="date-label" id="date-label"></span><span class="avatar small" id="top-avatar"></span></div></header>
     <main id="main" tabindex="-1"></main>
-    <footer>ALICERCES · CRM <span>Versão da tela 1.79 · 21/12/2026</span></footer>
+    <footer>ALICERCES · CRM <span>Versão da tela 1.79 · 22/12/2026</span></footer>
   </div>
   <dialog id="detail-dialog" class="detail-dialog" aria-labelledby="detail-title"><div id="detail-content"></div></dialog>
   <dialog id="form-dialog" class="form-dialog" aria-labelledby="form-title"><div id="form-content"></div></dialog>
@@ -1061,8 +1061,8 @@ function feriadosAno(y) {
 const diaUtil = d => d.getDay() !== 0 && d.getDay() !== 6 && !feriadosAno(d.getFullYear()).has(isoDe(d));
 function somarUteis(iso, n) { const d = new Date(dia(iso) + 'T12:00:00'); while (n > 0) { d.setDate(d.getDate() + 1); if (diaUtil(d)) n--; } return isoDe(d); }
 function uteisAte(de, ate) { if (ate <= de) return 0; const d = new Date(de + 'T12:00:00'); let n = 0; while (isoDe(d) < ate) { d.setDate(d.getDate() + 1); if (diaUtil(d)) n++; } return n; }
-/** v1.50: primeiro dia de envio (saldo do estoque). Parâmetro EXPEDICAO_INICIO (dd/mm/aaaa); padrão 23/12/2026. */
-function inicioExp() { const v = String(((D && D.config.EXPEDICAO_INICIO) || {}).valor || '').trim(), m = v.match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : '2026-12-23'; }
+/** v1.50: primeiro dia de envio (saldo do estoque). Parâmetro EXPEDICAO_INICIO (dd/mm/aaaa); padrão 04/01/2027 (v1.79: material termina de chegar em 30/12). */
+function inicioExp() { const v = String(((D && D.config.EXPEDICAO_INICIO) || {}).valor || '').trim(), m = v.match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : '2027-01-04'; }
 function baseFila() { const h = hoje(), ini = inicioExp(); if (ini <= h) return h; const d = new Date(ini + 'T12:00:00'); d.setDate(d.getDate() - 1); return isoDe(d); } // a contagem de dias úteis começa no 1º dia de envio
 /** Prazo que a editora é obrigada a cumprir: site = corte + 7 dias úteis; boleto com pedido até 30/11 = sair até 05/01 do ano seguinte. */
 /* v1.79: pedido de revenda feito em dezembro só entra na fila de envio a partir de 05/01 do ano seguinte (até lá saem os pedidos de out–nov e os sites com corte até 05/01) */
@@ -1215,10 +1215,11 @@ function cardExp(x) {
 /* v1.59: caixas (24 × 50 × 34 cm) — quantos materiais de aluno cabem em cada caixa, por faixa e acabamento (dados da expedição, 14/12/2026) */
 const CAIXA_M3 = 0.24 * 0.50 * 0.34;
 /* v1.79: capacidade por faixa, acabamento, modalidade (bimestral × semestral/site) e envio — parâmetros em Configurações › 📦 Expedição */
-const CAIXAS_PADRAO = { EI1: { bF: 10, bE: 10, sF: 10, sE: 10 }, EIN: { bF: 14, bE: 14, sF: 14, sE: 14 }, F13: { bF: 7, bE: 14, sF: 3, sE: 7 }, F45: { bF: 12, bE: 12, sF: 6, sE: 6 }, F69: { bF: 7, bE: 14, sF: 3, sE: 7 } };
-const CAIXAS_ROT = { EI1: 'Educação Infantil — 1º envio (1º bimestre / 1º semestre)', EIN: 'Educação Infantil — demais envios', F13: '1º ao 3º ano (EF1)', F45: '4º e 5º ano (EF1)', F69: '6º ao 9º ano (EF2)' };
+/* v1.79 (estoque, 22/12): EI no 1º envio = 10 maletas; demais envios por faixa (I1–I5) */
+const CAIXAS_PADRAO = { EI1: { bF: 10, bE: 10, sF: 10, sE: 10 }, I1: { bF: 25, bE: 25, sF: 25, sE: 25 }, I2: { bF: 18, bE: 18, sF: 18, sE: 18 }, I3: { bF: 14, bE: 14, sF: 14, sE: 14 }, I4: { bF: 26, bE: 28, sF: 26, sE: 28 }, I5: { bF: 26, bE: 28, sF: 26, sE: 28 }, F13: { bF: 7, bE: 14, sF: 3, sE: 7 }, F45: { bF: 12, bE: 12, sF: 6, sE: 6 }, F69: { bF: 7, bE: 14, sF: 3, sE: 7 } };
+const CAIXAS_ROT = { EI1: 'Educação Infantil — 1º envio (1º bimestre / 1º semestre)', I1: 'Infantil 1 — demais envios', I2: 'Infantil 2 — demais envios', I3: 'Infantil 3 — demais envios', I4: 'Infantil 4 — demais envios', I5: 'Infantil 5 — demais envios', F13: '1º ao 3º ano (EF1)', F45: '4º e 5º ano (EF1)', F69: '6º ao 9º ano (EF2)' };
 function caixasCfg() { let c = {}; try { c = JSON.parse(((D && D.config.EXPEDICAO_CAIXAS) || {}).valor || '{}'); } catch {} const o = {}; Object.keys(CAIXAS_PADRAO).forEach(k => { o[k] = { ...CAIXAS_PADRAO[k], ...(c[k] || {}) }; }); return o; }
-function grupoCaixa(f, periodo) { if (/^Infantil/.test(f)) return primeiroEnvio(periodo) ? 'EI1' : 'EIN'; const n = parseInt(f, 10); return n >= 1 && n <= 3 ? 'F13' : n === 4 || n === 5 ? 'F45' : n >= 6 && n <= 9 ? 'F69' : ''; }
+function grupoCaixa(f, periodo) { if (/^Infantil/.test(f)) return primeiroEnvio(periodo) ? 'EI1' : 'I' + (f.match(/\d/) || [''])[0]; const n = parseInt(f, 10); return n >= 1 && n <= 3 ? 'F13' : n === 4 || n === 5 ? 'F45' : n >= 6 && n <= 9 ? 'F69' : ''; }
 function capCaixa(f, acab, mod, periodo) { const g = grupoCaixa(f, periodo || '1B'); if (!g) return 0; return Number(caixasCfg()[g][(mod === 'semestral' ? 's' : 'b') + (acab === 'Encadernado' ? 'E' : 'F')]) || 0; }
 /** Caixas de um pedido: soma, faixa a faixa, quantidade ÷ capacidade (pelo acabamento do contrato) e arredonda para cima por escola.
  *  Faixa sem acabamento conhecido (ou com os dois) conta como furado — cabe menos, então a previsão não fica curta. */
@@ -1227,8 +1228,8 @@ function caixasExp(x) { // v1.79: por faixa = (alunos + professores + amostras) 
   const det = [];
   Object.entries(x.remessaQ || x.faixasQ || {}).forEach(([f, q]) => {
     q = Number(q) || 0; if (!q) return;
-    const s = (x.acabFx || {})[f], acab = /^Infantil/.test(f) ? 'Furado' : s && s.size === 1 ? [...s][0] : 'Furado';
-    if (!/^Infantil/.test(f) && !(s && s.size === 1)) incerto = true;
+    const s = (x.acabFx || {})[f], semAcab = /^Infantil [123]$/.test(f) || (/^Infantil/.test(f) && primeiroEnvio(x.periodo || '1B')), acab = semAcab ? 'Furado' : s && s.size === 1 ? [...s][0] : 'Furado'; // v1.79: na EI só Infantil 4 e 5 nos demais envios dependem do acabamento
+    if (!semAcab && !(s && s.size === 1)) incerto = true;
     const cap = capCaixa(f, acab, x.mod || modExp(x.formaCom), x.periodo || '1B'); if (!cap) return;
     const c = Math.ceil(q / cap - 1e-9); n += c; det.push(`${f}: ${q} ÷ ${cap} = ${c}`);
   });
@@ -2952,7 +2953,7 @@ function cfgExpedicao() { // v1.79: capacidade das caixas (24 × 50 × 34 cm), q
   const c = caixasCfg(), col = [['bF', 'Bimestral · furado'], ['bE', 'Bimestral · encadernado'], ['sF', 'Semestral/site · furado'], ['sE', 'Semestral/site · encadernado']];
   return `<section class="panel"><h2>Capacidade das caixas</h2><div class="table-wrap"><table id="cx-tabela"><thead><tr><th>SEGMENTO</th>${col.map(([, l]) => `<th>${l.toUpperCase()}</th>`).join('')}</tr></thead><tbody>${Object.keys(CAIXAS_PADRAO).map(k => `<tr data-g="${k}"><td><strong>${esc(CAIXAS_ROT[k])}</strong></td>${col.map(([ck]) => `<td><input type="number" class="cx-in" data-k="${ck}" min="1" max="200" step="1" value="${esc(c[k][ck])}" style="width:80px" aria-label="${esc(CAIXAS_ROT[k])} ${ck}"><br><small class="secondary-text">padrão ${CAIXAS_PADRAO[k][ck]}</small></td>`).join('')}</tr>`).join('')}</tbody></table></div>`
     + `<div class="inline-actions">${btn('Salvar capacidades', 'cfg-caixas-salvar')}</div>`
-    + `<p class="visual-tip">Quantos materiais cabem numa caixa, por segmento e acabamento. <strong>Bimestral</strong> = Revenda – Bimestral (4 envios por ano); <strong>Semestral/site</strong> = Revenda – Semestral e Site (2 envios; no Fundamental cabe metade, porque vão dois bimestres juntos, arredondado para baixo). <strong>Educação Infantil:</strong> a maleta vale para o semestre — 10 por caixa no 1º envio (1º bimestre ou 1º semestre) e 14 nos demais. Na fila, as caixas de cada faixa = (alunos + professores + amostras) ÷ capacidade, arredondado para cima; o pedido soma as faixas.</p></section>`;
+    + `<p class="visual-tip">Quantos materiais cabem numa caixa, por segmento e acabamento. <strong>Bimestral</strong> = Revenda – Bimestral (4 envios por ano); <strong>Semestral/site</strong> = Revenda – Semestral e Site (2 envios; no Fundamental cabe metade, porque vão dois bimestres juntos, arredondado para baixo). <strong>Educação Infantil:</strong> no 1º envio (1º bimestre ou 1º semestre) o material vai em maleta — 10 maletas por caixa; nos demais envios a capacidade é por faixa (Infantil 1: 25 · Infantil 2: 18 · Infantil 3: 14 · Infantil 4 e 5: 26 furado / 28 encadernado). Na fila, as caixas de cada faixa = (alunos + professores + amostras) ÷ capacidade, arredondado para cima; o pedido soma as faixas. Primeiro dia de envio da fila: <strong>${data(inicioExp())}</strong>.</p></section>`;
 }
 function cfgAgenda() { // v1.52 · v1.74: tipos editáveis + usuários associados
   const itens = (D.listasTodas || []).filter(l => l.CATEGORIA === 'TIPO_REUNIAO').sort((a, b) => Number(a.ORDEM || 0) - Number(b.ORDEM || 0));
