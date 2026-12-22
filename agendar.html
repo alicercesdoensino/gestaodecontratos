@@ -56,7 +56,11 @@ footer{text-align:center;color:#8d968e;font-size:12px;margin-top:20px}
   var API = 'https://script.google.com/macros/s/AKfycbyrHkTuHg55wwhdwUVoHhtaxbfjg6X7ELdtbnontJ2Y3Z5egA9aADIa4tcj1e1gQ-Ip/exec';
   var slug = new URLSearchParams(location.search).get('c') || '';
   var app = document.getElementById('app');
-  var st = { pagina: null, tipo: '', livres: [], dia: '', inicio: '', enviando: false };
+  var st = { pagina: null, tipo: '', livres: [], dia: '', inicio: '', enviando: false, perfil: '' };
+  // v1.76: quando o link tem tipos para quem quer conhecer e para quem já é cliente, pergunta primeiro
+  function pubDe(t) { var p = st.pagina, i = p.tipos.indexOf(t); return (p.publicos && p.publicos[i]) || 'todos'; }
+  function perguntaPerfil() { var p = st.pagina; return !!p.publicos && p.publicos.indexOf('novo') >= 0 && p.publicos.indexOf('cliente') >= 0; }
+  function tiposVisiveis() { var p = st.pagina; if (!perguntaPerfil()) return p.tipos; if (!st.perfil) return []; return p.tipos.filter(function (t) { var u = pubDe(t); return u === 'todos' || u === st.perfil; }); }
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function api(acao, dados) {
     return fetch(API, { method: 'POST', body: JSON.stringify({ acao: acao, dados: Object.assign({ c: slug }, dados || {}) }), redirect: 'follow' })
@@ -74,14 +78,14 @@ footer{text-align:center;color:#8d968e;font-size:12px;margin-top:20px}
   function erroGeral(msg) { app.innerHTML = '<div class="card vazio">' + esc(msg) + '</div>'; }
   function carregarHorarios() {
     var box = document.getElementById('slots'); if (box) box.innerHTML = '<p class="carregando">Buscando horários livres…</p>';
-    if (!st.tipo) { if (box) box.innerHTML = '<p class="vazio">Escolha primeiro o tipo de reunião para ver os horários livres.</p>'; return Promise.resolve(); }
+    if (!st.tipo) { if (box) box.innerHTML = '<p class="vazio">' + (perguntaPerfil() && !st.perfil ? 'Responda primeiro se você já é cliente da Alicerces.' : 'Escolha primeiro o tipo de reunião para ver os horários livres.') + '</p>'; return Promise.resolve(); }
     var tipoPedido = st.tipo;
     return api('publicoHorarios', { TIPO: st.tipo }).then(function (r) { if (tipoPedido !== st.tipo) return; st.livres = r.livres; st.carregado = true; if (st.inicio && st.livres.indexOf(st.inicio) < 0) st.inicio = ''; desenharSlots(); })
       .catch(function (e) { if (box) box.innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
   }
   function desenharSlots() {
     var box = document.getElementById('slots'); if (!box) return;
-    if (!st.tipo) { box.innerHTML = '<p class="vazio">Escolha primeiro o tipo de reunião para ver os horários livres.</p>'; atualizarBotao(); return; }
+    if (!st.tipo) { box.innerHTML = '<p class="vazio">' + (perguntaPerfil() && !st.perfil ? 'Responda primeiro se você já é cliente da Alicerces.' : 'Escolha primeiro o tipo de reunião para ver os horários livres.') + '</p>'; atualizarBotao(); return; }
     if (!st.carregado) { box.innerHTML = '<p class="carregando">Buscando horários livres…</p>'; return; }
     var porDia = {}; st.livres.forEach(function (h) { (porDia[h.slice(0, 10)] = porDia[h.slice(0, 10)] || []).push(h); });
     var dias = Object.keys(porDia);
@@ -94,13 +98,14 @@ footer{text-align:center;color:#8d968e;font-size:12px;margin-top:20px}
   }
   function atualizarBotao() { var b = document.getElementById('enviar'); if (b) b.disabled = !st.inicio || !st.tipo || st.enviando; }
   function desenhar() {
-    var p = st.pagina;
+    var p = st.pagina, tv = tiposVisiveis(), n = 1;
     app.innerHTML = '<section class="card"><div class="perfil"><div class="avatar">' + esc(iniciais(p.nome)) + '</div><div><h1>' + esc(p.nome) + '</h1><p>' + esc([p.cargo, 'Alicerces do Ensino'].filter(Boolean).join(' · ')) + '</p></div></div>'
       + (p.apresentacao ? '<p class="apres">' + esc(p.apresentacao) + '</p>' : '')
       + '<div class="meta"><span class="pill">🎥 Online pelo Google Meet</span><span class="pill" id="pill-dur">⏱ ' + (st.tipo ? durTxt(durDoTipo(st.tipo)) : 'duração conforme o tipo') + '</span><span class="pill orange">📩 Convite por e-mail</span></div></section>'
-      + (p.tipos.length > 1 ? '<section class="card"><h2><span class="passo">1</span>Sobre o que vamos conversar?</h2><div class="tipos" role="group">' + p.tipos.map(function (t) { return '<button type="button" class="tipo" data-tipo="' + esc(t) + '" aria-pressed="' + (t === st.tipo) + '">' + esc(t) + '<small class="tipo-dur">' + durTxt(durDoTipo(t)) + '</small></button>'; }).join('') + '</div></section>' : '')
-      + '<section class="card"><h2><span class="passo">' + (p.tipos.length > 1 ? 2 : 1) + '</span>Escolha o dia e o horário</h2><div id="slots"><p class="carregando">Buscando horários livres…</p></div></section>'
-      + '<form class="card" id="form" novalidate><h2><span class="passo">' + (p.tipos.length > 1 ? 3 : 2) + '</span>Seus dados</h2><div class="grade">'
+      + (perguntaPerfil() ? '<section class="card"><h2><span class="passo">' + (n++) + '</span>Você já é cliente da Alicerces?</h2><div class="tipos" role="group">' + [['cliente', 'Sou cliente'], ['novo', 'Quero conhecer']].map(function (o) { return '<button type="button" class="tipo" data-perfil="' + o[0] + '" aria-pressed="' + (st.perfil === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div></section>' : '')
+      + (tv.length > 1 ? '<section class="card"><h2><span class="passo">' + (n++) + '</span>Sobre o que vamos conversar?</h2><div class="tipos" role="group">' + tv.map(function (t) { return '<button type="button" class="tipo" data-tipo="' + esc(t) + '" aria-pressed="' + (t === st.tipo) + '">' + esc(t) + '<small class="tipo-dur">' + durTxt(durDoTipo(t)) + '</small></button>'; }).join('') + '</div></section>' : '')
+      + '<section class="card"><h2><span class="passo">' + (n++) + '</span>Escolha o dia e o horário</h2><div id="slots"><p class="carregando">Buscando horários livres…</p></div></section>'
+      + '<form class="card" id="form" novalidate><h2><span class="passo">' + (n++) + '</span>Seus dados</h2><div class="grade">'
       + '<label class="campo">Seu nome *<input name="NOME" required autocomplete="name" maxlength="120"></label>'
       + '<label class="campo">Cargo / função<input name="CARGO" autocomplete="organization-title" maxlength="80" placeholder="Ex.: Diretora, Coordenador"></label>'
       + '<label class="campo">E-mail * <small>(o convite chega aqui)</small><input name="EMAIL" type="email" required autocomplete="email" maxlength="120"></label>'
@@ -115,6 +120,10 @@ footer{text-align:center;color:#8d968e;font-size:12px;margin-top:20px}
   }
   app.addEventListener('click', function (ev) {
     var b = ev.target.closest('button'); if (!b) return;
+    if (b.dataset.perfil) { // v1.76: Sou cliente / Quero conhecer
+      if (st.perfil !== b.dataset.perfil) { st.perfil = b.dataset.perfil; var tv = tiposVisiveis(); st.tipo = tv.length === 1 ? tv[0] : ''; st.inicio = ''; st.dia = ''; st.livres = []; st.carregado = false; desenhar(); }
+      return;
+    }
     if (b.dataset.tipo) { // v1.52: cada tipo tem sua duração → os horários livres mudam
       var mudou = st.tipo !== b.dataset.tipo; st.tipo = b.dataset.tipo; app.querySelectorAll('.tipo').forEach(function (x) { x.setAttribute('aria-pressed', x === b); });
       var pill = document.getElementById('pill-dur'); if (pill) pill.textContent = '⏱ ' + durTxt(durDoTipo(st.tipo));
@@ -129,7 +138,7 @@ footer{text-align:center;color:#8d968e;font-size:12px;margin-top:20px}
     var f = ev.target, erro = document.getElementById('erro'), b = document.getElementById('enviar');
     if (!f.reportValidity()) return;
     var dados = {}; new FormData(f).forEach(function (v, k) { dados[k] = String(v).trim(); });
-    dados.TIPO = st.tipo; dados.INICIO = st.inicio;
+    dados.TIPO = st.tipo; dados.INICIO = st.inicio; if (st.perfil) dados.PERFIL = st.perfil; // v1.76
     st.enviando = true; b.disabled = true; b.textContent = 'Agendando…'; erro.hidden = true;
     api('publicoAgendar', dados).then(function (r) {
       app.innerHTML = '<section class="card ok"><div class="check">✓</div><h1>Reunião agendada!</h1><p><strong>' + esc(rotulo(r.inicio)) + '</strong> (horário de Brasília) · ' + durTxt(r.duracao) + '</p><p>' + esc(r.tipo) + ' com ' + esc(r.consultor) + '</p>'
@@ -148,7 +157,7 @@ footer{text-align:center;color:#8d968e;font-size:12px;margin-top:20px}
   if (!API) return erroGeral('Página em configuração.');
   if (!slug) return erroGeral('Link de agendamento incompleto. Peça o link correto para a equipe da Alicerces.');
   api('publicoPagina').then(function (p) {
-    st.pagina = p; st.tipo = p.tipos.length === 1 ? p.tipos[0] : '';
+    st.pagina = p; st.tipo = !perguntaPerfil() && p.tipos.length === 1 ? p.tipos[0] : '';
     document.title = 'Agendar com ' + p.nome + ' · Alicerces';
     desenhar();
   }).catch(function (e) { erroGeral(e.message); });
